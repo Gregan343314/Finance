@@ -91,7 +91,7 @@ label.f{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
 .chip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;border:1px solid var(--ring);color:var(--text-secondary)}
 .tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--ring);
  border-radius:9px;padding:8px 10px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.22);opacity:0;
- transition:opacity .1s;z-index:50;max-width:260px}
+ transition:opacity .1s;z-index:50;max-width:340px}
 .tip b{font-weight:650}
 svg{display:block;width:100%;overflow:visible}
 .axis-t{font-size:10.5px;fill:var(--muted)}
@@ -108,6 +108,7 @@ svg{display:block;width:100%;overflow:visible}
 .critbox{border-left:3px solid var(--crit);background:color-mix(in srgb,var(--crit) 9%,transparent);
  padding:10px 14px;border-radius:8px;font-size:13px;margin-top:12px}
 .scroll{max-height:520px;overflow:auto}
+.card#opsCard .scroll{max-height:360px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border:0;
  border-radius:99px;background:var(--grid);padding:0;margin:6px 0}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;
@@ -203,6 +204,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 
 <nav class="tabs" id="tabs">
   <button data-t="limit" class="on">Лимит до 31.12</button>
+  <button data-t="month">Месяц</button>
   <button data-t="add">Ввод расходов</button>
   <button data-t="cards">Кредитки</button>
   <button data-t="budget">Бюджеты</button>
@@ -223,6 +225,12 @@ const HIST_BUILTIN = [];
 /* История берётся из загруженного файла данных, иначе — из встроенной (если она есть) */
 function HISTORY(){ return (S && S.hist && S.hist.length) ? S.hist : HIST_BUILTIN; }
 function isEmptyApp(){ return HISTORY().length===0 && !(S.user||[]).length; }
+/* История есть, а личные настройки — нет: карты, остаток и план ещё не загружены.
+   Считать лимиты в таком состоянии нельзя, получится бессмыслица. */
+function needsSetup(){
+  return !isEmptyApp() && !(S.user||[]).length && !(+S.startBalance||0)
+      && !cards().some(c=>(+c.limit||0)||(+c.debt0||0));
+}
 
 /* Категории-переводы (погашение кредиток) — не потребление */
 const TRANSFER_LIKE = new Set(['Акции-облигации','Вадим в долг','В долг']);
@@ -288,6 +296,8 @@ const DEFAULT_STATE = {
  "startBalance": 0,
  "planStart": "2026-01-01",
  "deductDebt": true,
+ "payDays": [10, 25],
+ "paySplit": 50,
  "cards": [
   {
    "id": "card1",
@@ -586,6 +596,107 @@ function limitTotal(){
   return (+S.startBalance||0) + planTotal() - (S.deductDebt ? debtAtStart() : 0);
 }
 function limitLeft(){ return limitTotal() - spentSince(); }
+
+/* ---- Месячный лимит: поступления 10-го и 25-го ---- */
+const prevDay = d => { const x=new Date(d); x.setDate(x.getDate()-1); return x.toISOString().slice(0,10); };
+const daysInMonth = m => new Date(+m.slice(0,4), +m.slice(5,7), 0).getDate();
+function addMonthStr(m,n){
+  let y=+m.slice(0,4), mo=+m.slice(5,7)-1+n;
+  y += Math.floor(mo/12); mo=((mo%12)+12)%12;
+  return y+'-'+String(mo+1).padStart(2,'0');
+}
+function payDays(){
+  const p=(Array.isArray(S.payDays)&&S.payDays.length===2)?S.payDays:[10,25];
+  const a=p.map(n=>clamp(Math.round(+n||1),1,28));
+  return a[0]<=a[1]?a:[a[1],a[0]];
+}
+function paySplit(){ const v=S.paySplit; return (v===undefined||v===null||isNaN(+v))?50:clamp(+v,0,100); }
+function payDatesOf(m){
+  const dim=daysInMonth(m);
+  return payDays().map(d=>m+'-'+String(Math.min(d,dim)).padStart(2,'0'));
+}
+function payDatesAround(m){
+  const out=[];
+  for(let k=-2;k<=2;k++) out.push(...payDatesOf(addMonthStr(m,k)));
+  return [...new Set(out)].sort();
+}
+/* плановая сумма конкретного поступления: месячный план делится между двумя датами */
+function payPlanned(dateStr){
+  const m=dateStr.slice(0,7), total=+S.plan[m]||0, ds=payDatesOf(m), s=paySplit();
+  if(ds.length<2) return total;
+  return dateStr===ds[0] ? total*s/100 : total*(100-s)/100;
+}
+/* отрезок между двумя поступлениями; end — день следующего поступления (не входит) */
+function periodStats(start,end){
+  const tx=allTx(), inR=x=>x.d>=start && x.d<end;
+  const incFact  =sum(tx.filter(x=>x.t==='inc'&&inR(x)));
+  const spent    =sum(tx.filter(x=>x.t==='exp'&&inR(x)));
+  const spentCash=sum(tx.filter(x=>x.t==='exp'&&inR(x)&&isCashAcc(x.a)));
+  const rep      =sum(tx.filter(x=>x.t==='rep'&&inR(x)));
+  const days=Math.max(1,daysBetween(start,end));
+  const past=clamp(daysBetween(start,TODAY)+1,0,days);
+  const daysLeft=Math.max(0,days-past);
+  const planned=payPlanned(start);
+  return {start,end,days,past,daysLeft,incFact,planned,
+    inc: incFact>0?incFact:planned,
+    spent,spentCash,rep,
+    isNow: start<=TODAY&&TODAY<end, isPast: end<=TODAY, isFuture: start>TODAY};
+}
+function periodOf(dateStr){
+  const ds=payDatesAround(dateStr.slice(0,7));
+  let start=ds[0];
+  for(const d of ds){ if(d<=dateStr) start=d; else break; }
+  const end=ds.find(d=>d>dateStr)||addMonthStr(dateStr.slice(0,7),1)+'-28';
+  return periodStats(start,end);
+}
+/* обязательные платежи по картам в окне [from, to) */
+function cardDueIn(from,to){
+  return cards().filter(c=>c.due&&c.due>=from&&c.due<to)
+    .map(c=>({c, v: Math.min(+c.dueAmt||0, cardDebt(c))}))
+    .filter(x=>x.v>0);
+}
+/* наличные на конец указанного дня */
+function cashAt(dateStr){
+  let v=+S.startBalance||0;
+  allTx().filter(x=>x.d>=ps()&&x.d<=dateStr).forEach(x=>{
+    if(x.t==='inc') v+=x.v;
+    else if(x.t==='rep') v-=x.v;
+    else if(x.t==='exp'&&isCashAcc(x.a)) v-=x.v;
+  });
+  return v;
+}
+/* месяц целиком; если плановый период начался в середине месяца — считаем с его старта */
+function monthStats(m){
+  const dim=daysInMonth(m), first=m+'-01', last=m+'-'+String(dim).padStart(2,'0');
+  const from = first<ps() ? ps() : first;
+  const partial = from!==first;
+  const tx=allTx(), inM=x=>x.d>=from&&x.d<=last;
+  const pays=payDatesOf(m).filter(d=>d>=from&&d<=last);
+  const planInc=pays.reduce((s,d)=>s+payPlanned(d),0);
+  const incFact  =sum(tx.filter(x=>x.t==='inc'&&inM(x)));
+  const spent    =sum(tx.filter(x=>x.t==='exp'&&inM(x)));
+  const spentCash=sum(tx.filter(x=>x.t==='exp'&&inM(x)&&isCashAcc(x.a)));
+  const rep      =sum(tx.filter(x=>x.t==='rep'&&inM(x)));
+  const nOps=tx.filter(x=>x.t==='exp'&&inM(x)).length;
+  const carry=cashAt(prevDay(from));            // запас наличными на начало месяца
+  const income=Math.max(planInc,incFact);        // сколько месяц приносит
+  const rest=income-spent;                       // месячный лимит: живём по поступлениям
+  const total=carry+income;                      // сколько можно потратить, не уходя в минус
+  const days=daysBetween(from,last)+1;
+  const past=clamp(daysBetween(from,TODAY)+1,0,days);
+  const daysLeft=Math.max(0,days-past);
+  return {m,dim,first,last,from,partial,pays,planInc,incFact,income,spent,spentCash,rep,nOps,
+          carry,total,rest,days,past,daysLeft};
+}
+/* дневная норма по году — та же формула, что на вкладке «Лимит до 31.12» */
+function yearPerDay(){
+  const dTotal=daysBetween(ps(),YEAR_END)+1;
+  const dPast=clamp(daysBetween(ps(),TODAY)+1,1,dTotal);
+  const dLeft=Math.max(0,dTotal-dPast);
+  return dLeft>0 ? limitLeft()/dLeft : limitLeft();
+}
+/* безопасная подстановка HTML в атрибут data-tip */
+function tipAttr(html){ return String(html).replace(/&/g,'&amp;').replace(/"/g,'&quot;'); }
 
 /* ====================== ГРАФИКИ (чистый SVG) ====================== */
 const TIP = () => document.getElementById('tip');
@@ -993,13 +1104,250 @@ function wireAddForm(p){
   ['_v','_c','_n'].forEach(s=>{ const e=document.getElementById(p+s); if(e) e.addEventListener('keydown',ev=>{if(ev.key==='Enter')go();}); });
 }
 
+/* ---------- 1b. МЕСЯЦ: ЛИМИТ МЕЖДУ ПОСТУПЛЕНИЯМИ ---------- */
+const dm = d => d.slice(8,10)+'.'+d.slice(5,7);
+const dmy = d => d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4);
+
+V.month = () => {
+  const m  = TODAY.slice(0,7);
+  const ms = monthStats(m);
+  const p  = periodOf(TODAY);
+
+  /* ---- текущий период между поступлениями ---- */
+  const cash = cashNow();
+  const dues = cardDueIn(TODAY, p.end);
+  const dueSum = dues.reduce((s,x)=>s+x.v,0);
+  const freeNow = cash - dueSum;
+  const pdPeriod = p.daysLeft>0 ? freeNow/p.daysLeft : freeNow;
+
+  /* ---- месяц ---- */
+  const pdMonth = ms.daysLeft>0 ? ms.rest/ms.daysLeft : ms.rest;
+  const paceMonth = ms.past>0 ? ms.spent/ms.past : 0;
+  const pdYear = yearPerDay();
+
+  /* ---- какая норма связывает ---- */
+  const norms = [
+    {k:'до поступления', v:pdPeriod},
+    {k:'по месяцу',      v:pdMonth},
+    {k:'по году',        v:pdYear}
+  ].sort((a,b)=>a.v-b.v);
+  const bind = norms[0];
+
+  const overspend = ms.rest<0;                       // потратили больше, чем месяц принёс
+  const covered   = ms.carry+ms.rest;                 // но покрыто запасом с прошлого месяца
+  const status = (overspend && covered<0) ? 'crit' : (overspend || paceMonth>bind.v) ? 'warn' : 'ok';
+  const box = status==='ok'
+    ? `<div class="okbox">✓ Норма на сегодня — <b>${fmt(bind.v)}/день</b> (самое узкое место: ${bind.k}). Темп в месяце <b>${fmt(paceMonth)}/день</b> — укладываетесь.</div>`
+    : status==='warn'
+    ? (overspend
+      ? `<div class="warnbox">⚠ В этом месяце потрачено <b>${fmt(ms.spent)}</b> при поступлениях <b>${fmt(ms.income)}</b> — на <b>${fmt(-ms.rest)}</b> больше, чем месяц принёс. Разница берётся из запаса, его останется <b>${fmt(covered)}</b>.</div>`
+      : `<div class="warnbox">⚠ Норма на сегодня — <b>${fmt(bind.v)}/день</b> (самое узкое место: ${bind.k}), а темп в месяце <b>${fmt(paceMonth)}/день</b>. Превышение <b>${fmt(paceMonth-bind.v)}/день</b>.</div>`)
+    : `<div class="critbox">✕ Потрачено <b>${fmt(ms.spent)}</b> при поступлениях <b>${fmt(ms.income)}</b> и запасе <b>${fmt(ms.carry)}</b> — не хватает <b>${fmt(-covered)}</b>. Ближайшее поступление ${dmy(p.end)}.</div>`;
+
+  const pctP = p.days>0 ? clamp(p.past/p.days*100,0,100) : 0;
+  const pctM = ms.income>0 ? clamp(ms.spent/ms.income*100,0,100) : 0;
+  const pctMt= ms.days>0 ? ms.past/ms.days*100 : 0;
+
+  /* ---- периоды месяца ---- */
+  const around = payDatesAround(m);
+  const rows=[];
+  for(let i=0;i<around.length-1;i++){
+    const s=around[i], e=around[i+1];
+    if(e<=ms.from || s>ms.last) continue;
+    rows.push(periodStats(s,e));
+  }
+
+  return `
+  <div class="grid g2 sec">
+    <div class="hero" style="margin:0">
+      <div class="lbl">Свободно до следующего поступления — ${dmy(p.end)}</div>
+      <div class="big" style="color:${freeNow<0?'var(--crit)':'var(--s3)'}">${fmt(freeNow)}</div>
+      <div class="sub">${p.daysLeft>0?`осталось ${p.daysLeft} дн. · можно тратить <b>${fmt(pdPeriod)}/день</b>`:'поступление уже завтра'} · период с ${dmy(p.start)}</div>
+      <div class="bar" title="Сколько периода прошло">
+        <i style="width:${pctP}%;background:var(--s1)"></i>
+        <i style="width:${100-pctP}%;background:var(--grid)"></i>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--s1)"></i> Прошло ${p.past} из ${p.days} дн.</span>
+        <span style="margin-left:auto;color:var(--muted)">Потрачено с ${dm(p.start)}: ${fmt(p.spent)}</span>
+      </div>
+      <table style="margin-top:14px">
+        <tr><td>Наличные сейчас</td><td class="num" style="color:var(--s3)">${fmt(cash)}</td></tr>
+        ${dues.length?`<tr><td>− Обязательные платежи по картам до ${dm(p.end)}
+          <div class="mini">${dues.map(x=>esc(x.c.name)+' — '+dmy(x.c.due)+', '+fmt(x.v)).join('<br>')}</div></td>
+          <td class="num" style="color:var(--warn)">${fmt(dueSum)}</td></tr>`
+        :`<tr><td>− Обязательные платежи по картам до ${dm(p.end)}</td><td class="num">нет</td></tr>`}
+        <tr style="border-top:2px solid var(--ring)"><td><b>= Свободно ${p.daysLeft>0?'на '+p.daysLeft+' дн.':'сегодня'}</b></td>
+          <td class="num"><b style="color:${freeNow<0?'var(--crit)':'var(--s3)'}">${fmt(freeNow)}</b></td></tr>
+      </table>
+      <div class="mini" style="margin-top:10px">Отрезок считается от поступления ${dmy(p.start)}
+        (${p.incFact>0?'фактически пришло '+fmt(p.incFact):'по плану '+fmt(p.planned)+', ещё не приходило'})
+        до следующего ${dmy(p.end)}. Покупки картой уменьшают наличные только при погашении.</div>
+    </div>
+
+    <div class="hero" style="margin:0">
+      <div class="lbl">Остаток месячного лимита — ${MONFULL[+m.slice(5,7)-1]} ${m.slice(0,4)}</div>
+      <div class="big" style="color:${ms.rest<0?'var(--crit)':'var(--s1)'}">${fmt(ms.rest)}</div>
+      <div class="sub">поступления месяца ${fmt(ms.income)} · израсходовано ${fmt(ms.spent)} (${pctM.toFixed(1)}%)${ms.daysLeft>0?` · <b>${fmt(pdMonth)}/день</b>`:''}</div>
+      <div class="bar" title="Израсходовано / осталось">
+        <i style="width:${pctM}%;background:${ms.rest<0?'var(--crit)':paceMonth>pdMonth?'var(--warn)':'var(--s1)'}"></i>
+        <i style="width:${100-pctM}%;background:var(--grid)"></i>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--s1)"></i> Потрачено ${pctM.toFixed(0)}%</span>
+        <span><i class="dot" style="background:var(--grid)"></i> Остаток ${(100-pctM).toFixed(0)}%</span>
+        <span style="margin-left:auto;color:var(--muted)">Времени прошло ${pctMt.toFixed(0)}%</span>
+      </div>
+      <table style="margin-top:14px">
+        <tr><td>Поступления месяца${ms.pays.length?` (${ms.pays.map(dm).join(' и ')})`:''}
+          <div class="mini">${ms.incFact>0?'фактически пришло '+fmt(ms.incFact)+(ms.planInc>ms.incFact?', ещё ждём '+fmt(ms.planInc-ms.incFact):''):'по плану, пока не приходило'}</div></td>
+          <td class="num" style="color:var(--good-text)">${fmt(ms.income)}</td></tr>
+        <tr><td>− Потрачено с ${dm(ms.from)}<div class="mini">операций: ${ms.nOps} · наличными ${fmt(ms.spentCash)} · картой ${fmt(ms.spent-ms.spentCash)}</div></td>
+          <td class="num">${fmt(ms.spent)}</td></tr>
+        <tr style="border-top:2px solid var(--ring)"><td><b>= Остаток месячного лимита</b></td>
+          <td class="num"><b style="color:${ms.rest<0?'var(--crit)':'var(--s1)'}">${fmt(ms.rest)}</b></td></tr>
+        <tr><td style="padding-top:12px">Запас наличными сверх лимита
+          <div class="mini">перенос на ${dmy(ms.from)} — этот месяц его не трогает</div></td>
+          <td class="num" style="padding-top:12px;color:var(--s3)">${fmt(ms.carry)}</td></tr>
+        <tr><td>Итого можно потратить, не уходя в минус</td>
+          <td class="num">${fmt(ms.total-ms.spent)}</td></tr>
+      </table>
+      <div class="mini" style="margin-top:10px">Месячный лимит — это <b>то, что месяц принёс</b>: тратим не больше поступлений,
+        запас с прошлого месяца остаётся нетронутым.
+        ${ms.partial
+        ? `Плановый период начался ${dmy(ps())}, поэтому месяц считается с этой даты, а не с 1-го числа — в лимит попало только поступление ${ms.pays.map(dm).join(' и ')}.`
+        : `Погашения карт (${fmt(ms.rep)} за месяц) в расход не входят — долг вычитается из лимита один раз, на старте.`}</div>
+    </div>
+  </div>
+
+  <div class="card sec" style="padding:0;border:0;background:none">${box}</div>
+
+  <div class="grid g4 sec">
+    <div class="card tile"><div class="lbl">Норма на сегодня</div>
+      <div class="val" style="color:${bind.v<0?'var(--crit)':'var(--s1)'}">${fmt(bind.v)}</div>
+      <div class="note">самое узкое место: ${bind.k}</div></div>
+    <div class="card tile"><div class="lbl">До поступления ${dm(p.end)}</div>
+      <div class="val">${fmt(pdPeriod)}</div>
+      <div class="note">${freeNow<0?'уже в минусе':fmt(freeNow)+' на '+Math.max(1,p.daysLeft)+' дн.'}</div></div>
+    <div class="card tile"><div class="lbl">По месячному лимиту</div>
+      <div class="val">${fmt(pdMonth)}</div>
+      <div class="note">${ms.daysLeft} дн. до ${dm(ms.last)}</div></div>
+    <div class="card tile"><div class="lbl">Темп в этом месяце</div>
+      <div class="val" style="color:${paceMonth>bind.v?'var(--crit)':'var(--good-text)'}">${fmt(paceMonth)}</div>
+      <div class="note">${paceMonth>bind.v?'выше нормы на '+fmt(paceMonth-bind.v):'ниже нормы на '+fmt(bind.v-paceMonth)}/день</div></div>
+  </div>
+
+  <div class="card sec">
+    <h2>Наличные по дням месяца</h2>
+    <div class="mini" style="margin:-8px 0 10px">Зелёная — сколько денег было на руках каждый день.
+      Оранжевый пунктир — прогноз до ${dm(ms.last)} при текущем расходе наличных, со ступеньками вверх в дни поступлений.</div>
+    <div id="mburn"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--s3)"></i> Наличные на руках</span>
+      <span><i class="dot" style="background:var(--s2)"></i> Прогноз</span>
+      <span style="margin-left:auto;color:var(--muted)">Поступления: ${ms.pays.map(dmy).join(' · ')||'нет'}</span>
+    </div>
+  </div>
+
+  <div class="card sec">
+    <h2>Периоды между поступлениями</h2>
+    <div class="mini" style="margin:-8px 0 12px">Каждая строка — отрезок от одного поступления до следующего.
+      «Норма/день» — сколько можно тратить, чтобы этого поступления хватило до конца отрезка.</div>
+    <div class="scroll"><table>
+      <thead><tr><th>Отрезок</th><th class="num">Поступление</th><th class="num">Дней</th>
+        <th class="num">Потрачено</th><th class="num">Темп/день</th><th class="num">Норма/день</th><th class="num">Остаток</th></tr></thead>
+      <tbody>
+      ${rows.map(r=>{
+        const norm=r.days>0?r.inc/r.days:0;
+        const pace=r.past>0?r.spent/r.past:0;
+        const rest=r.inc-r.spent;
+        const tag=r.isNow?'<span class="chip">сейчас</span>':r.isFuture?'<span class="chip">впереди</span>':'';
+        return `<tr${r.isNow?' style="background:color-mix(in srgb,var(--s1) 7%,transparent)"':''}>
+          <td style="white-space:nowrap">${dm(r.start)} — ${dm(prevDay(r.end))} ${tag}</td>
+          <td class="num">${fmt(r.inc)}<div class="mini">${r.incFact>0?'факт':'план'}</div></td>
+          <td class="num">${r.days}${r.isNow?`<div class="mini">прошло ${r.past}</div>`:''}</td>
+          <td class="num">${r.isFuture?'—':fmt(r.spent)}</td>
+          <td class="num" style="color:${!r.isFuture&&pace>norm?'var(--crit)':'inherit'}">${r.isFuture?'—':fmt(pace)}</td>
+          <td class="num">${fmt(norm)}</td>
+          <td class="num" style="color:${rest<0?'var(--crit)':'var(--good-text)'}">${r.isFuture?'—':fmt(rest)}</td>
+        </tr>`;}).join('')}
+      </tbody></table></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h2>Быстрый ввод расхода</h2>
+      ${addForm('m')}
+    </div>
+    <div class="card">
+      <h2>Настройка поступлений</h2>
+      <div class="row" style="grid-template-columns:1fr;gap:12px">
+        <div class="row" style="grid-template-columns:1fr 1fr;gap:10px">
+          <div><label class="f">Первое поступление, число</label>
+            <input type="number" id="pd1" value="${payDays()[0]}" min="1" max="28" step="1"></div>
+          <div><label class="f">Второе поступление, число</label>
+            <input type="number" id="pd2" value="${payDays()[1]}" min="1" max="28" step="1"></div>
+        </div>
+        <div><label class="f">Доля месячной суммы в первой выплате, %</label>
+          <input type="number" id="psp" value="${paySplit()}" min="0" max="100" step="5"></div>
+        <div class="mini">Сейчас: ${dm(payDatesOf(m)[0])} — ${fmt(payPlanned(payDatesOf(m)[0]))},
+          ${dm(payDatesOf(m)[1])} — ${fmt(payPlanned(payDatesOf(m)[1]))}.
+          Месячная сумма берётся из вкладки <b>«План доходов»</b> (${MONFULL[+m.slice(5,7)-1]}: ${fmt(+S.plan[m]||0)}).</div>
+        <div><button class="btn primary" id="savePd">Сохранить</button></div>
+      </div>
+    </div>
+  </div>`;
+};
+
+V.month.after = () => {
+  wireAddForm('m');
+  const m=TODAY.slice(0,7), ms=monthStats(m);
+  const labels=[], actual=[];
+  for(let i=0;i<ms.days;i++){
+    const d=new Date(ms.from); d.setDate(d.getDate()+i);
+    const ds=d.toISOString().slice(0,10);
+    labels.push(d.getDate()+' '+MON[d.getMonth()]);
+    if(ds<=TODAY) actual.push({y:cashAt(ds)});
+  }
+  const burn = ms.past>0 ? (ms.spentCash+ms.rep)/ms.past : 0;
+  const incByDay={}; allTx().filter(x=>x.t==='inc').forEach(x=>{incByDay[x.d]=(incByDay[x.d]||0)+x.v;});
+  let v = actual.length? actual[actual.length-1].y : (+S.startBalance||0);
+  const fcPts=[{y:v}];
+  for(let i=Math.max(1,ms.past); i<ms.days; i++){
+    const d=new Date(ms.from); d.setDate(d.getDate()+i);
+    const ds=d.toISOString().slice(0,10);
+    v -= burn;
+    if(ms.pays.includes(ds) && ds>TODAY && !incByDay[ds]) v += payPlanned(ds);
+    fcPts.push({y:v});
+  }
+  const el=document.getElementById('mburn');
+  if(el){
+    el.innerHTML = lineChart(labels, [
+      {name:'Наличные', color:'var(--s3)', pts:actual, fill:true},
+      {name:'Прогноз',  color:'var(--s2)', pts:fcPts, dash:true, off:Math.max(0,ms.past-1)}
+    ], {h:260});
+    bindTips(el);
+  }
+  const sv=document.getElementById('savePd');
+  if(sv) sv.onclick=()=>{
+    const a=clamp(Math.round(+document.getElementById('pd1').value||10),1,28);
+    const b=clamp(Math.round(+document.getElementById('pd2').value||25),1,28);
+    S.payDays = a<=b?[a,b]:[b,a];
+    S.paySplit = clamp(+document.getElementById('psp').value||0,0,100);
+    save(); render();
+  };
+};
+
 /* ---------- 2. ВВОД ---------- */
 let mergeFor = null;
+let openCat  = null;
 V.add = () => {
   const tx=allTx().filter(x=>x.id.startsWith('u'));
   const st=catStats();
   const cats=allCats();
   const hidden=(S.catHidden||[]);
+  const byCat={};
+  allTx().forEach(x=>{ if(x.t==='exp'){ (byCat[x.c]=byCat[x.c]||[]).push(x); } });
   return `
   <div class="card sec">
     <h2>Новая операция</h2>
@@ -1007,6 +1355,25 @@ V.add = () => {
   </div>
 
   <div class="card sec">
+    <h2>Мои добавленные операции <span class="chip">${tx.length}</span></h2>
+    ${tx.length? txTable(tx.slice(0,200), true) : '<div class="mini">Пока пусто. Всё, что вы добавите, будет здесь — и сразу уменьшит лимит на первой вкладке.</div>'}
+    ${tx.length>200?'<div class="mini" style="margin-top:8px">Показаны последние 200 — остальные во вкладке «Все операции».</div>':''}
+  </div>
+
+  ${openCat ? (()=>{
+    const l=byCat[openCat]||[], s=st[openCat]||{n:0,v:0};
+    return `<div class="card sec" id="opsCard" style="border-color:var(--s1)">
+      <div class="toolbar">
+        <h2 style="margin:0">Операции категории «${esc(openCat)}»</h2>
+        <span class="chip">${l.length} оп. · ${fmt(s.v)}</span>
+        ${l.length?`<span class="mini">с ${l[l.length-1].d.split('-').reverse().join('.')} по ${l[0].d.split('-').reverse().join('.')}</span>`:''}
+        <div style="flex:1"></div>
+        <button class="btn sm" id="opsClose">Свернуть</button>
+      </div>
+      ${l.length?txTable(l, true):'<div class="mini">Операций в этой категории нет.</div>'}
+    </div>`;})() : ''}
+
+  <div class="card">
     <div class="toolbar">
       <h2 style="margin:0">Категории расходов <span class="chip">${cats.length}</span></h2>
       <div style="flex:1"></div>
@@ -1015,6 +1382,7 @@ V.add = () => {
     </div>
     <div class="mini" style="margin:-6px 0 12px">
       Имя можно поправить прямо в таблице — переименование подхватят все операции, бюджеты и аналитика.
+      Наведите курсор на число в колонке «Операций», чтобы увидеть последние траты, и нажмите на него — раскроются все.
       Удаление предложит перенести операции в другую категорию, чтобы суммы никуда не потерялись.
     </div>
     <div class="scroll"><table>
@@ -1038,22 +1406,27 @@ V.add = () => {
               </div>
             </td></tr>`;
         }
-        return `<tr>
+        const list=byCat[c]||[];
+        const prev=list.slice(0,12).map(x=>
+          `${x.d.slice(8,10)}.${x.d.slice(5,7)}.${x.d.slice(2,4)} · ${esc(x.n||'без описания')} — <b>${fmt(x.v)}</b>`).join('<br>');
+        const tip = list.length
+          ? `<b>${esc(c)}</b> — ${s.n} оп. на ${fmt(s.v)}<br><br>${prev}` +
+            (list.length>12?`<br><br>…и ещё ${list.length-12}. Нажмите, чтобы раскрыть все.`:'<br><br>Нажмите, чтобы раскрыть таблицей.')
+          : `<b>${esc(c)}</b><br>Операций пока нет.`;
+        const row = `<tr${openCat===c?' style="background:color-mix(in srgb,var(--s1) 7%,transparent)"':''}>
           <td><input type="text" class="cat" data-c="${esc(c)}" value="${esc(c)}" style="width:210px;padding:4px 8px"></td>
-          <td class="num">${s.n}</td>
+          <td class="num"><button class="btn sm catOps${openCat===c?' primary':''}" data-c="${esc(c)}"
+            data-tip="${tipAttr(tip)}" style="min-width:52px">${s.n}${openCat===c?' ▲':''}</button></td>
           <td class="num">${fmt(s.v)}</td>
           <td class="mini">${s.last?s.last.split('-').reverse().join('.'):'—'}</td>
           <td class="num"><input type="number" class="cbud" data-c="${esc(c)}" value="${S.budgets[c]??0}" step="500" style="width:100px;text-align:right;padding:4px 8px"></td>
           <td><button class="btn sm danger delCat" data-c="${esc(c)}">×</button></td>
-        </tr>`;}).join('')}
+        </tr>`;
+        return row;
+        }).join('')}
       </tbody></table></div>
     ${hidden.length?`<div class="mini" style="margin-top:10px">Скрытые: ${hidden.map(h=>`<span class="chip">${esc(h)}</span>`).join(' ')}
       <button class="btn sm" id="unhide">Показать все</button></div>`:''}
-  </div>
-
-  <div class="card">
-    <h2>Мои добавленные операции <span class="chip">${tx.length}</span></h2>
-    ${tx.length? txTable(tx.slice(0,200), true) : '<div class="mini">Пока пусто. Всё, что вы добавите, будет здесь — и сразу уменьшит лимит на первой вкладке.</div>'}
   </div>`;
 };
 V.add.after = () => {
@@ -1064,6 +1437,7 @@ V.add.after = () => {
     if(!to){ i.value=from; return; }
     if(to===from) return;
     if(allCats().includes(to) && !confirm(`Категория «${to}» уже есть. Объединить «${from}» с ней?`)){ i.value=from; return; }
+    if(openCat===from) openCat=to;
     renameCat(from,to); render();
   });
   document.querySelectorAll('.cbud').forEach(i=>i.onchange=()=>{
@@ -1071,7 +1445,13 @@ V.add.after = () => {
     if(v>0) S.budgets[i.dataset.c]=v; else delete S.budgets[i.dataset.c];
     save(); render();
   });
-  document.querySelectorAll('.delCat').forEach(b=>b.onclick=()=>{ mergeFor=b.dataset.c; render(); });
+  document.querySelectorAll('.catOps').forEach(b=>b.onclick=()=>{
+    openCat = openCat===b.dataset.c ? null : b.dataset.c;
+    mergeFor = null; render();
+  });
+  const oc=document.getElementById('opsClose');
+  if(oc) oc.onclick=()=>{ openCat=null; render(); };
+  document.querySelectorAll('.delCat').forEach(b=>b.onclick=()=>{ mergeFor=b.dataset.c; openCat=null; render(); });
 
   const mc=document.getElementById('mergeCancel');
   if(mc) mc.onclick=()=>{ mergeFor=null; render(); };
@@ -1099,7 +1479,6 @@ V.add.after = () => {
   const uh=document.getElementById('unhide');
   if(uh) uh.onclick=()=>{ S.catHidden=[]; save(); render(); };
 };
-
 function txTable(list, del){
   const T={exp:'Расход',inc:'Доход',rep:'Погашение'};
   const C={exp:'var(--s2)',inc:'var(--s1)',rep:'var(--s3)'};
@@ -1986,10 +2365,10 @@ let TAB = 'limit';
 /* подписи колонок -> data-l, чтобы на телефоне таблица превращалась в карточки */
 function labelTables(root){
   root.querySelectorAll('table').forEach(t=>{
-    const ths=[...t.querySelectorAll('thead th')].map(th=>th.textContent.trim());
+    const ths=[...t.querySelectorAll(':scope > thead > tr > th')].map(th=>th.textContent.trim());
     if(!ths.length) return;
     t.classList.add('stack');
-    t.querySelectorAll('tbody tr').forEach(tr=>{
+    t.querySelectorAll(':scope > tbody > tr').forEach(tr=>{
       const tds=[...tr.children];
       if(tds.some(td=>td.colSpan>1)) return;
       tds.forEach((td,i)=>{ if(ths[i]) td.setAttribute('data-l',ths[i]); });
@@ -1998,28 +2377,39 @@ function labelTables(root){
 }
 
 function emptyBanner(){
+  const hist = HISTORY().length;
   return `<div class="card sec" style="border-color:var(--s1)">
-    <h2>Приложение пока пустое</h2>
+    <h2>${hist?'Нужен файл с вашими данными':'Приложение пока пустое'}</h2>
     <div class="mini" style="margin:-6px 0 12px">
-      Нажмите кнопку ниже и выберите файл <b>финансы-2026-данные.json</b> — встанут вся история операций,
-      карты, лимиты, бюджеты и цели. Данные хранятся только на этом устройстве и никуда не отправляются.
-      Дальше можно просто пользоваться: раз в неделю жмите «Сохранить», чтобы обновить резервную копию.
+      ${hist
+        ? `История операций на месте — <b>${hist}</b> записей с ${HISTORY()[0].d.split('-').reverse().join('.')}.
+           А вот остаток на руках, кредитные карты, план поступлений и бюджеты в приложение не вшиты:
+           это личные цифры, и в открытом репозитории им не место. Нажмите кнопку ниже и выберите файл
+           <b>финансы-2026-данные.json</b> — они встанут на место, и лимиты сразу посчитаются.`
+        : `Нажмите кнопку ниже и выберите файл <b>финансы-2026-данные.json</b> — встанут вся история операций,
+           карты, лимиты, бюджеты и цели.`}
+      Данные хранятся только на этом устройстве и никуда не отправляются — в самом приложении нет ничего,
+      ни истории, ни карт, ни сумм. Поэтому файл — единственная копия: раз в неделю жмите «Сохранить»
+      и держите свежую версию где-нибудь ещё, кроме телефона.
     </div>
     <button class="btn primary" id="loadNow">↑ Загрузить файл данных</button>
-    <div class="mini" style="margin-top:12px">Можно и начать с нуля — заведите карты во вкладке «Кредитки»,
-      поступления во вкладке «План доходов» и вносите траты кнопкой «+».</div>
+    <div class="mini" style="margin-top:12px">${hist
+      ? 'Вкладки «Лимит до 31.12», «Месяц», «Кредитки» и «Депозиты» до загрузки скрыты — без остатка и карт они показали бы неверные цифры. «Аналитика», «Бюджеты» и «Все операции» работают уже сейчас.'
+      : 'Можно и начать с нуля — заведите карты во вкладке «Кредитки», поступления во вкладке «План доходов» и вносите траты кнопкой «+».'}</div>
   </div>`;
 }
 
 function render(){
   const el=document.getElementById('views');
-  el.innerHTML = (isEmptyApp()? emptyBanner() : '') + V[TAB]();
+  const setup = needsSetup();
+  const gated = setup && (TAB==='limit' || TAB==='month' || TAB==='cards' || TAB==='deposits');
+  el.innerHTML = (isEmptyApp()||setup ? emptyBanner() : '') + (gated ? '' : V[TAB]());
   const ln=document.getElementById('loadNow');
   if(ln) ln.onclick=()=>document.getElementById('fileIn').click();
   hideTip();
   labelTables(el);
   bindTips(el);
-  if(V[TAB].after) V[TAB].after();
+  if(!gated && V[TAB].after) V[TAB].after();
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.t===TAB));
   const tx=allTx();
   const min=tx.length?tx[tx.length-1].d:'—', max=tx.length?tx[0].d:'—';
@@ -2055,6 +2445,16 @@ document.getElementById('fileIn').onchange=e=>{
   const r=new FileReader();
   r.onload=()=>{ try{
     const j=JSON.parse(r.result);
+    /* В этой сборке история живёт только в файле — запасной копии в приложении нет.
+       Файл без истории затёр бы всё молча, поэтому спрашиваем. */
+    const had = HISTORY().length;
+    const incoming = Array.isArray(j.hist) ? j.hist.length : 0;
+    if(had && !incoming && !confirm(
+      `В этом файле нет истории операций, а в приложении их сейчас ${had}.\n\n`+
+      `Скорее всего, это старая резервная копия. Если продолжить, история будет очищена — `+
+      `восстановить её можно будет только из файла, где она есть.\n\nВсё равно загрузить?`)) {
+      e.target.value=''; return;
+    }
     S=Object.assign({}, DEFAULT_STATE, j);
     if(Array.isArray(j.hist)) S.hist=j.hist;
     save(); document.documentElement.setAttribute('data-theme', S.theme||'dark'); render();
