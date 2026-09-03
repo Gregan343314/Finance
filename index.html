@@ -1440,6 +1440,17 @@ function schedItems(from, to){
   return out.sort((a,b)=> a.d<b.d?-1 : a.d>b.d?1 : 0);
 }
 function schedSigned(s){ return s.t==='inc' ? (+s.v||0) : -(+s.v||0); }
+/* Сумма в правиле заморожена на момент создания, а долг по карте живёт дальше:
+   новые покупки его увеличивают, погашения уменьшают. Показываем расхождение,
+   но не подменяем цифру — платёж к сроку грейса и весь долг это разные вещи. */
+function schedDebtNote(s){
+  if(s.t!=='rep' || !s.card) return '';
+  const c=cardById(s.card); if(!c) return '';
+  const now=cardDebt(c), plan=+s.v||0;
+  if(Math.abs(now-plan) < 1) return '';
+  return `<div class="mini" style="color:${now>plan?'var(--warn)':'var(--good-text)'}">долг сейчас ${fmt(now)}`
+    + ` · ${now>plan?'больше на '+fmt(now-plan):'меньше на '+fmt(plan-now)}</div>`;
+}
 /* Провести плановый платёж: создаём настоящую операцию и помечаем дату оплаченной */
 function paySched(s, d){
   const rec={ id:'u'+Date.now()+Math.random().toString(36).slice(2,6),
@@ -2115,7 +2126,8 @@ V.bills = () => {
           <td style="white-space:nowrap">${k?'':dmy(d)}${k?'':`<div class="mini">${dd===0?'сегодня':dd===1?'завтра':'через '+dd+' дн.'}</div>`}</td>
           <td>${esc(i.s.title||i.s.c)}<div class="mini"><span class="dot" style="background:${C[i.s.t]}"></span>${T[i.s.t]} · ${RULES[i.s.rule]||''}</div></td>
           <td class="mini">${esc(i.s.a||'')}</td>
-          <td class="num" style="color:${i.s.t==='inc'?'var(--good-text)':'inherit'}">${i.s.t==='inc'?'+':'−'}${fmt(+i.s.v||0).replace('−','')}</td>
+          <td class="num" style="color:${i.s.t==='inc'?'var(--good-text)':'inherit'}">${i.s.t==='inc'?'+':'−'}${fmt(+i.s.v||0).replace('−','')}
+            ${schedDebtNote(i.s)}</td>
           <td><button class="btn sm primary payNow" data-s="${i.s.id}" data-d="${i.d}">Провести</button></td>
         </tr>`).join('');}).join('')}
       </tbody></table></div>`
@@ -2141,7 +2153,7 @@ V.bills = () => {
         return `<tr${schedEdit===s.id?' style="background:color-mix(in srgb,var(--s1) 7%,transparent)"':''}>
           <td>${esc(s.title||s.c)}<div class="mini">${esc(s.c||'')} · ${esc(s.a||'')}</div></td>
           <td><span class="dot" style="background:${C[s.t]}"></span>${T[s.t]}</td>
-          <td class="num">${fmt(+s.v||0)}</td>
+          <td class="num">${fmt(+s.v||0)}${schedDebtNote(s)}</td>
           <td class="mini">${RULES[s.rule]||s.rule}${s.until?'<br>до '+dmy(s.until):''}</td>
           <td class="mini">${next?dmy(next):'—'}</td>
           <td class="num">${cnt}</td>
