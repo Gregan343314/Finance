@@ -186,6 +186,188 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
   #fab{display:flex !important}
 }
 .kbd{font-size:11px;color:var(--muted);border:1px solid var(--ring);border-radius:5px;padding:1px 5px}
+/* ====== КОСМИЧЕСКИЙ ФОН ======
+   Два фиксированных слоя за контентом: туманности градиентами и звёзды точками.
+   Ни картинок, ни скриптов, ни анимации — на телефоне не ест батарею. */
+html[data-space="off"] body::before, html[data-space="off"] body::after{display:none}
+body::before{
+  content:'';position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+    radial-gradient(1200px 760px at 10% -12%, rgba(74,108,230,.20), transparent 62%),
+    radial-gradient(950px 640px at 92% 4%, rgba(158,74,206,.16), transparent 64%),
+    radial-gradient(1100px 900px at 46% 112%, rgba(28,150,178,.14), transparent 62%),
+    var(--plane);
+}
+body::after{
+  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background-image:
+    radial-gradient(1.6px 1.6px at 24px 38px, var(--star-a), transparent),
+    radial-gradient(1.2px 1.2px at 148px 92px, var(--star-a), transparent),
+    radial-gradient(1px 1px at 76px 186px, var(--star-b), transparent),
+    radial-gradient(1.8px 1.8px at 212px 142px, var(--star-b), transparent),
+    radial-gradient(1px 1px at 300px 58px, var(--star-a), transparent),
+    radial-gradient(1.3px 1.3px at 42px 268px, var(--star-b), transparent),
+    radial-gradient(1px 1px at 340px 300px, var(--star-a), transparent);
+  background-size:380px 340px;
+}
+:root{ --star-a:rgba(60,70,110,.55); --star-b:rgba(90,100,140,.38); }
+html[data-theme="dark"]{ --star-a:rgba(255,255,255,.85); --star-b:rgba(190,205,255,.55); }
+html[data-theme="dark"] body::after{opacity:.75}
+/* карточки чуть просвечивают, чтобы туманность читалась сквозь них */
+.card,.hero,nav.tabs{background:color-mix(in srgb, var(--card) 90%, transparent)}
+html[data-space="off"] .card, html[data-space="off"] .hero,
+html[data-space="off"] nav.tabs{background:var(--card)}
+
+/* ====== ПЕЧАТЬ И PDF ====== */
+#printHead{display:none}
+
+/* ====== А. ИЕРАРХИЯ И РИТМ ======
+   Идёт после базовых правил, поэтому при равной специфичности перекрывает их. */
+:root{ --sp1:6px; --sp2:10px; --sp3:16px; --sp4:22px; --sp5:30px; }
+
+/* Заголовки перестают весить столько же, сколько текст */
+h1{font-size:22px;font-weight:680;letter-spacing:-.02em}
+h2{font-size:18px;font-weight:640;letter-spacing:-.015em}
+h3{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+/* «Надзаголовки» — мелкие прописные с разрядкой вместо обычного текста */
+.hero .lbl,.tile .lbl{font-size:11px;font-weight:600;text-transform:uppercase;
+  letter-spacing:.07em;color:var(--muted)}
+.hero .lbl{margin-bottom:2px}
+
+/* Цифры выравниваются по разрядам во всём приложении */
+.hero .big,.tile .val,.num,.chip,table,input[type="number"]{
+  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+
+/* Воздух */
+.card{padding:20px;border-radius:16px}
+.hero{padding:24px 24px 22px;border-radius:18px}
+.sec{margin-bottom:18px}
+.grid{gap:16px}
+.mini{font-size:12.5px;line-height:1.45}
+
+/* Плитки показателей отличаются от карточек с содержимым: тонкий акцент сверху */
+.card.tile{padding:16px 16px 14px;position:relative;overflow:hidden}
+.card.tile::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg,var(--s1),transparent 70%);opacity:.5}
+.tile .val{font-size:26px;letter-spacing:-.025em;margin-top:2px}
+.tile .note{font-size:12px;margin-top:6px}
+
+/* Таблицы: спокойнее шапка, крупнее строка, читаемее числа */
+th{font-size:11px;letter-spacing:.07em;padding:0 10px 8px}
+td{padding:9px 10px}
+tbody tr:last-child td{border-bottom:0}
+@media(hover:hover){ tbody tr:hover td{background:color-mix(in srgb,var(--s1) 5%,transparent)} }
+
+/* ====== В. НА ТЕЛЕФОНЕ ТАБЛИЦЫ СТАНОВЯТСЯ КАРТОЧКАМИ-СТРОКАМИ ======
+   Разметка не меняется: labelTables помечает главную ячейку и ячейку суммы,
+   остальное раскладывает CSS. */
+@media screen and (max-width:620px){
+  table.stack tbody tr{
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;
+    border:1px solid var(--ring);border-radius:13px;
+    padding:13px 14px;margin-bottom:9px;background:var(--card)}
+  table.stack tbody tr:hover{background:var(--card)}
+  table.stack tbody td{display:block;border:0;padding:0;text-align:left;
+    flex:1 1 100%;font-size:12.5px;color:var(--text-secondary)}
+  table.stack tbody td::before{content:attr(data-l);color:var(--muted);font-size:10.5px;
+    text-transform:uppercase;letter-spacing:.06em;margin-right:7px;flex:none;text-align:left}
+  table.stack tbody td[data-l=""]::before,
+  table.stack tbody td:not([data-l])::before{content:""}
+
+  /* название слева, крупно */
+  table.stack tbody td[data-first]{order:1;flex:1 1 auto;min-width:0;
+    font-size:15px;font-weight:620;color:var(--text-primary)}
+  table.stack tbody td[data-first]::before{content:""}
+  /* главная сумма справа, ещё крупнее */
+  table.stack tbody td[data-value]{order:2;flex:0 0 auto;margin-left:auto;text-align:right;
+    font-size:19px;font-weight:650;color:var(--text-primary);white-space:nowrap}
+  table.stack tbody td[data-value]::before{content:""}
+  /* остальные поля — строками ниже, подпись и значение в одну линию слева */
+  /* justify-content:space-between остался от старого режима и растаскивал
+     подпись и значение по краям — прижимаем к левому краю */
+  table.stack tbody td[data-rest]{order:3;padding-top:1px;text-align:left;
+    display:flex;align-items:baseline;gap:7px;justify-content:flex-start}
+  table.stack tbody td[data-rest]::before{margin-right:0}
+  table.stack tbody td[data-rest]>*{margin-left:0}
+  /* кнопки — отдельной полосой внизу */
+  table.stack tbody td[data-act]{order:9;flex:1 1 100%;display:flex;gap:6px;
+    margin-top:9px;padding-top:9px;border-top:1px solid var(--grid)}
+  table.stack tbody td[data-act]::before{content:""}
+
+  /* выше стоит width:100% !important — он нужен, чтобы iOS не зумил поля.
+     Внутри строки-карточки поле от этого съедало всю ширину, поэтому здесь
+     возвращаем размер по содержимому, не трогая шрифт и высоту нажатия. */
+  table.stack tbody td>input,table.stack tbody td>select{
+    width:auto !important;max-width:62%;min-width:118px;flex:0 1 auto}
+  table.stack tbody td[data-first]>input,
+  table.stack tbody td[data-first]>select{width:100% !important;max-width:100%;font-weight:620}
+  table.stack tbody td .pbar{width:100%;margin-top:5px}
+  table.stack tbody td .mini{font-size:11.5px}
+
+  .card{padding:15px}
+  .hero{padding:16px}
+  .card.tile{padding:13px}
+  .tile .val{font-size:21px}
+  h2{font-size:16px}
+  h1{font-size:19px}
+}
+
+/* ====== iOS: ПОВЕДЕНИЕ КАК У РОДНОГО ПРИЛОЖЕНИЯ ====== */
+/* Серая вспышка Safari на каждом тапе — вместо неё свои состояния нажатия */
+*{-webkit-tap-highlight-color:transparent}
+button,.btn,nav.tabs button,label,th,.chip,.lbl,.legend{
+  -webkit-user-select:none;user-select:none;touch-action:manipulation}
+.btn:active,nav.tabs button:active{transform:scale(.97);filter:brightness(1.12)}
+/* Суммы и текст выделять можно — иногда нужно скопировать */
+td,.big,.val,.mini,input,textarea{-webkit-user-select:text;user-select:text}
+
+/* Резинка прокрутки не должна утаскивать всю страницу в отдельном окне */
+html{overscroll-behavior-y:none}
+/* Инерция внутри прокручиваемых блоков */
+.scroll,nav.tabs{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+
+/* В установленном приложении статус-бар накладывается на контент:
+   отдаём ему высоту «острова» и не даём тексту залезть под него */
+@media (display-mode:standalone){
+  header.top{padding-top:calc(10px + env(safe-area-inset-top))}
+  .wrap{padding-top:0}
+}
+html[data-standalone="1"] header.top{padding-top:calc(10px + env(safe-area-inset-top))}
+
+/* Крупный экран телефона (Pro Max, 430pt): плитки по две в ряд, но с воздухом */
+@media screen and (min-width:400px) and (max-width:620px){
+  .grid.g4{grid-template-columns:1fr 1fr !important;gap:10px}
+  .card.tile{padding:14px}
+  .tile .val{font-size:22px}
+}
+
+/* Клавиатура iOS поднимает нижнюю панель — прячем её, пока вводят */
+html[data-typing="1"] nav.tabs{transform:translateY(120%);pointer-events:none}
+html[data-typing="1"] #fab{opacity:0;pointer-events:none}
+nav.tabs{transition:transform .18s ease}
+#fab{transition:opacity .18s ease,transform .1s ease}
+@media print{
+  body::before, body::after{display:none !important}
+  html,body{background:#fff !important;color:#000 !important}
+  header.top, nav.tabs, #fab, #tip, .noprint{display:none !important}
+  .wrap{max-width:none;padding:0}
+  #printHead{display:block !important;margin-bottom:12px}
+  #printHead h1{font-size:18px}
+  .card,.hero{border:1px solid #ccc !important;background:#fff !important;box-shadow:none !important;
+    border-radius:6px;padding:12px;margin-bottom:10px;break-inside:avoid;page-break-inside:avoid}
+  .scroll{max-height:none !important;overflow:visible !important}
+  table{width:100%;border-collapse:collapse;font-size:11.5px}
+  th,td{border-bottom:1px solid #ddd;padding:4px 6px}
+  thead{display:table-header-group}
+  tr{break-inside:avoid;page-break-inside:avoid}
+  input,select,button{border:0 !important;background:none !important;padding:0 !important;
+    -webkit-appearance:none;appearance:none;color:#000 !important;font-weight:600}
+  .pbar{border:1px solid #999;height:7px}
+  .mini,.note,.lbl{color:#444 !important}
+  .tile .val,.hero .big{color:#000 !important}
+  @page{margin:14mm 12mm}
+}
 </style>
 </head>
 <body>
@@ -197,6 +379,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
   </div>
   <div class="grow"></div>
   <button class="btn sm" id="themeBtn">☾ Тема</button>
+  <button class="btn sm" id="spaceBtn">✦ Космос</button>
   <button class="btn sm" id="exportBtn">↓ Сохранить</button>
   <button class="btn sm" id="importBtn">↑ Загрузить</button>
   <input type="file" id="fileIn" accept="application/json" class="hidden">
@@ -206,8 +389,11 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
   <button data-t="limit" class="on">Лимит до 31.12</button>
   <button data-t="month">Месяц</button>
   <button data-t="add">Ввод расходов</button>
+  <button data-t="acc">Счета</button>
+  <button data-t="bills">Платежи</button>
   <button data-t="cards">Кредитки</button>
   <button data-t="budget">Бюджеты</button>
+  <button data-t="loans">В долг</button>
   <button data-t="goals">Цели</button>
   <button data-t="deposits">Депозиты</button>
   <button data-t="analytics">Аналитика</button>
@@ -298,6 +484,13 @@ const DEFAULT_STATE = {
  "deductDebt": true,
  "payDays": [10, 25],
  "paySplit": 50,
+ "accounts": [],
+ "sched": [],
+ "loans": [],
+ "loansInit": false,
+ "space": true,
+ "budgetRollover": false,
+ "rolloverFrom": "",
  "cards": [
   {
    "id": "card1",
@@ -365,14 +558,20 @@ const DEFAULT_STATE = {
  "catHidden": []
 };
 
+/* Свежая копия шаблона. Через Object.assign({}, DEFAULT_STATE, …) состояние
+   получало ССЫЛКИ на массивы шаблона: не пришли в файле loans — и приложение
+   начинало писать долги прямо в DEFAULT_STATE, они переживали загрузку нового файла.
+   Объявлено до первого вызова load(): const в TDZ до момента объявления. */
+const defaults = () => JSON.parse(JSON.stringify(DEFAULT_STATE));
+
 let S = load();
 
 function load(){
   try{
     const raw = localStorage.getItem('fin2026');
-    if(raw) return Object.assign({}, DEFAULT_STATE, JSON.parse(raw));
+    if(raw) return Object.assign(defaults(), JSON.parse(raw));
   }catch(e){}
-  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+  return defaults();
 }
 function save(){
   try{ localStorage.setItem('fin2026', JSON.stringify(S)); }
@@ -381,8 +580,14 @@ function save(){
 
 /* ====================== ХЕЛПЕРЫ ====================== */
 const RUB = '₽';
-const fmt = (v,d=0)=> (v<0?'−':'') + Math.abs(v).toLocaleString('ru-RU',
-  {minimumFractionDigits:d,maximumFractionDigits:d}) + ' ' + RUB;
+/* Минус не рисуем у величин, которые после округления и так ноль: копеечная
+   погрешность сложения давала «−0 ₽» у полностью погашенной карты. */
+const fmt = (v,d=0)=>{
+  const a=Math.abs(+v||0);
+  const zero = a < 0.5/Math.pow(10,d);
+  return (v<0 && !zero ? '−' : '') +
+    a.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}) + ' ' + RUB;
+};
 const fmtK = v => Math.abs(v)>=1000 ? (v/1000).toFixed(Math.abs(v)>=10000?0:1).replace('.',',')+'k' : Math.round(v);
 const MON = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
 const MONFULL=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -1009,6 +1214,325 @@ function accList(){
   const set=new Set(allTx().map(x=>x.a).filter(Boolean));
   return [...set].sort();
 }
+
+/* ====================== СЧЕТА ====================== */
+const ACC_TYPES = {cash:'Наличные', debit:'Дебетовая карта', credit:'Кредитная карта', savings:'Накопительный'};
+const ACC_COLOR = {cash:'var(--s3)', debit:'var(--s1)', credit:'var(--s2)', savings:'var(--s4)'};
+
+function accounts(){ if(!Array.isArray(S.accounts)) S.accounts=[]; return S.accounts; }
+function liveAccounts(){ return accounts().filter(a=>!a.archived); }
+function accById(id){ return accounts().find(a=>a.id===id); }
+function accByAcc(a){ return accounts().find(x=>x.acc===a); }
+function accCardOf(a){ return a.cardId ? cardById(a.cardId) : cards().find(c=>c.acc===a.acc); }
+
+/* Первичная сборка счетов из существующих операций и карт — данные не переписываем,
+   счёт привязан к той же строке, что уже стоит в операциях. */
+function buildAccounts(){
+  const list=[];
+  cards().forEach(c=>list.push({id:'ac_'+c.id, name:c.name, type:'credit', acc:c.acc, opening:0, cardId:c.id}));
+  const cnt={};
+  allTx().forEach(x=>{ if(x.a) cnt[x.a]=(cnt[x.a]||0)+1; });
+  Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).forEach(a=>{
+    if(list.some(x=>x.acc===a)) return;
+    list.push({id:'ac'+Math.random().toString(36).slice(2,8), name:a, type:'cash', acc:a, opening:0});
+  });
+  if(!list.some(x=>x.acc==='Наличность'))
+    list.push({id:'accash', name:'Наличность', type:'cash', acc:'Наличность', opening:0});
+  /* весь стартовый остаток кладём на самый ходовой некредитный счёт — потом разнесёте руками */
+  const cash=list.filter(a=>a.type!=='credit');
+  if(cash.length){
+    let best=cash[0];
+    cash.forEach(a=>{ if((cnt[a.acc]||0)>(cnt[best.acc]||0)) best=a; });
+    best.opening=+S.startBalance||0;
+  }
+  S.accounts=list;
+}
+function ensureAccounts(){ if(!accounts().length && !isEmptyApp()) buildAccounts(); }
+
+function accBalance(a){
+  if(a.type==='credit'){ const c=accCardOf(a); return c ? -cardDebt(c) : 0; }
+  let v=+a.opening||0;
+  allTx().forEach(x=>{
+    if(x.d<ps()) return;
+    if(x.a===a.acc){
+      if(x.t==='inc') v+=x.v;
+      else if(x.t==='exp'||x.t==='rep'||x.t==='trn') v-=x.v;
+    }
+    if(x.t==='trn' && x.to===a.acc) v+=x.v;
+  });
+  return v;
+}
+function accOps(a){ return allTx().filter(x=>x.a===a.acc||(x.t==='trn'&&x.to===a.acc)); }
+function netWorth(){ return liveAccounts().reduce((s,a)=>s+accBalance(a),0); }
+function assetsTotal(){ return liveAccounts().filter(a=>a.type!=='credit').reduce((s,a)=>s+accBalance(a),0); }
+function debtsTotal(){ return -liveAccounts().filter(a=>a.type==='credit').reduce((s,a)=>s+accBalance(a),0); }
+function openingSum(){ return liveAccounts().filter(a=>a.type!=='credit').reduce((s,a)=>s+(+a.opening||0),0); }
+
+
+/* ====================== ДОЛГИ ======================
+   Долг — это объект, который владеет настоящими операциями. Выдали в долг —
+   создаётся расход, вернули — доход. Поэтому наличные, лимит и аналитика
+   меняются сами, отдельного «параллельного учёта» нет. */
+const LOAN_CAT_OUT = 'В долг';
+const LOAN_CAT_BACK = 'Возврат долга';
+const LOAN_CAT_IN = 'Взял в долг';
+
+function loans(){ if(!Array.isArray(S.loans)) S.loans=[]; return S.loans; }
+function loanById(id){ return loans().find(l=>l.id===id); }
+function loanRepaid(l){ return (l.repays||[]).reduce((s,r)=>s+(+r.v||0),0); }
+function loanLeft(l){ return Math.max(0, (+l.v||0) - loanRepaid(l)); }
+function loanClosed(l){ return loanLeft(l) < 0.01; }
+function loanOverdue(l){ return !loanClosed(l) && l.due && l.due < TODAY; }
+function loanDaysLeft(l){ return l.due ? daysBetween(TODAY, l.due) : null; }
+
+/* Итоги: сколько мне должны и сколько должен я */
+function loanTotals(){
+  const out=loans().filter(l=>l.dir==='out'), inn=loans().filter(l=>l.dir==='in');
+  return {
+    owedToMe: out.reduce((s,l)=>s+loanLeft(l),0),
+    owedByMe: inn.reduce((s,l)=>s+loanLeft(l),0),
+    givenAll: out.reduce((s,l)=>s+(+l.v||0),0),
+    backAll:  out.reduce((s,l)=>s+loanRepaid(l),0),
+    openOut:  out.filter(l=>!loanClosed(l)).length,
+    openIn:   inn.filter(l=>!loanClosed(l)).length,
+    overdue:  loans().filter(loanOverdue)
+  };
+}
+/* Операция под выдачу/получение долга */
+function loanTxFor(l){
+  return { id:'u'+Date.now()+Math.random().toString(36).slice(2,6),
+    d:l.d, t: l.dir==='out'?'exp':'inc',
+    c: l.dir==='out'?LOAN_CAT_OUT:LOAN_CAT_IN,
+    n: l.name||'', a: l.acc||'Наличность', v:+l.v||0 };
+}
+function txById(id){ return (S.user||[]).find(x=>x.id===id); }
+/* Создать долг вместе с операцией */
+function loanCreate(l){
+  loans().push(l);
+  if(l.link!==false){
+    const tx=loanTxFor(l);
+    S.user.push(tx); l.txId=tx.id;
+  }
+  save();
+  return l;
+}
+/* Правки имени, суммы, даты и счёта переносим в связанную операцию */
+function loanSync(l){
+  const tx=txById(l.txId);
+  if(tx){ tx.d=l.d; tx.v=+l.v||0; tx.n=l.name||''; tx.a=l.acc||'Наличность';
+          tx.t = l.dir==='out'?'exp':'inc';
+          tx.c = l.dir==='out'?LOAN_CAT_OUT:LOAN_CAT_IN; }
+  (l.repays||[]).forEach(r=>{
+    const rt=txById(r.txId);
+    if(rt){ rt.d=r.d; rt.v=+r.v||0; rt.n=l.name||''; rt.a=r.acc||l.acc||'Наличность'; }
+  });
+  save();
+}
+/* Записать возврат: операция обратного знака */
+function loanRepay(l, d, v, acc){
+  v=Math.round((+v||0)*100)/100;
+  if(v<=0) return null;
+  const tx={ id:'u'+Date.now()+Math.random().toString(36).slice(2,6),
+    d: d||TODAY, t: l.dir==='out'?'inc':'exp', c: LOAN_CAT_BACK,
+    n: l.name||'', a: acc||l.acc||'Наличность', v };
+  S.user.push(tx);
+  l.repays=l.repays||[];
+  l.repays.push({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,4), d:tx.d, v, acc:tx.a, txId:tx.id});
+  save();
+  return tx;
+}
+function loanRepayDelete(l, rid){
+  const r=(l.repays||[]).find(x=>x.id===rid); if(!r) return;
+  S.user=(S.user||[]).filter(x=>x.id!==r.txId);
+  l.repays=l.repays.filter(x=>x.id!==rid);
+  save();
+}
+/* Удалить долг. withTx — снести и связанные операции. */
+function loanDelete(l, withTx){
+  if(withTx){
+    const ids=new Set([l.txId, ...(l.repays||[]).map(r=>r.txId)].filter(Boolean));
+    S.user=(S.user||[]).filter(x=>!ids.has(x.id));
+  }
+  S.loans=loans().filter(x=>x.id!==l.id);
+  save();
+}
+/* Подобрать долги из уже накопленных операций: расходы в категориях «…в долг»
+   и доходы «…возврат долга» с тем же описанием. Ничего не создаёт заново. */
+const isLoanOut  = c => /в\s+долг/i.test(c) && !/возврат/i.test(c);
+const isLoanBack = c => /возврат\s+долга/i.test(c) || (/возврат/i.test(c) && /долг/i.test(c));
+/* Исходные id уже заведённых долгов, в том числе у операций из истории (h…) —
+   иначе повторный разбор завёл бы те же долги ещё раз. */
+function loansTakenIds(){
+  return new Set(loans().flatMap(l=>[l.txId, l.srcId,
+    ...(l.repays||[]).flatMap(r=>[r.txId, r.srcId])]).filter(Boolean));
+}
+/* Выдачи в долг, ещё не превращённые в карточку долга */
+function loanCandidates(){
+  const taken=loansTakenIds();
+  return allTx().filter(x=>x.t==='exp' && isLoanOut(x.c) && !taken.has(x.id));
+}
+function loansAdopt(){
+  const isOut = isLoanOut, isBack = isLoanBack;
+  const taken=loansTakenIds();
+  const outs=allTx().filter(x=>x.t==='exp' && isOut(x.c) && !taken.has(x.id))
+                    .sort((a,b)=> a.d<b.d?-1:1);
+  const backs=allTx().filter(x=>x.t==='inc' && isBack(x.c) && !taken.has(x.id))
+                     .sort((a,b)=> a.d<b.d?-1:1);
+  const used=new Set();
+  let n=0;
+  outs.forEach(x=>{
+    const who=(x.n||x.c.replace(/\s*в\s+долг/i,'')).trim();
+    const l={ id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+      name: who||'Без имени', dir:'out', v:x.v, d:x.d, due:'', acc:x.a,
+      note:'', txId:x.id.startsWith('u')?x.id:'', srcId:x.id, repays:[] };
+    /* возврат ищем после даты выдачи, по совпадению имени, иначе по сумме */
+    const key=who.toLowerCase();
+    let m=backs.find(b=>!used.has(b.id) && b.d>=x.d &&
+        ((b.n||'').toLowerCase().includes(key) && key.length>2));
+    if(!m) m=backs.find(b=>!used.has(b.id) && b.d>=x.d && Math.abs(b.v-x.v)<0.01);
+    if(m){ used.add(m.id);
+      l.repays.push({id:'r'+Math.random().toString(36).slice(2,8), d:m.d, v:m.v,
+                     acc:m.a, txId:m.id.startsWith('u')?m.id:'', srcId:m.id}); }
+    loans().push(l); n++;
+  });
+  if(n) save();
+  return n;
+}
+/* Долги собираются сами при первой загрузке данных — как счета. Разбор идёт один
+   раз: флаг не даёт восстановить долги, которые вы намеренно удалили. */
+function ensureLoans(){
+  if(S.loansInit || isEmptyApp()) return;
+  if(!loans().length && loanCandidates().length) loansAdopt();
+  S.loansInit=true; save();
+}
+
+/* ====================== ПЛАНОВЫЕ ПЛАТЕЖИ ====================== */
+const RULES = {once:'Один раз', weekly:'Каждую неделю', biweekly:'Раз в 2 недели',
+               monthly:'Каждый месяц', quarterly:'Раз в квартал', yearly:'Раз в год'};
+function sched(){ if(!Array.isArray(S.sched)) S.sched=[]; return S.sched; }
+function nextOcc(d, rule, every){
+  const n=Math.max(1, +every||1);
+  if(rule==='weekly')    return addDays(d, 7*n);
+  if(rule==='biweekly')  return addDays(d, 14*n);
+  if(rule==='monthly')   return addMonths(d, n);
+  if(rule==='quarterly') return addMonths(d, 3*n);
+  if(rule==='yearly')    return addMonths(d, 12*n);
+  return null;
+}
+function occurrences(s, from, to){
+  if(!s.start) return [];
+  if(s.rule==='once') return (s.start>=from && s.start<=to) ? [s.start] : [];
+  const out=[]; let d=s.start, g=0;
+  while(d && d<=to && g++<800){
+    if(s.until && d>s.until) break;
+    if(d>=from) out.push(d);
+    d=nextOcc(d, s.rule, s.every);
+  }
+  return out;
+}
+/* Все вхождения всех планов в окне, отсортированные по дате */
+function schedItems(from, to){
+  const out=[];
+  sched().forEach(s=>occurrences(s, from, to).forEach(d=>{
+    const paid = !!(s.done && s.done[d]);
+    out.push({s, d, paid, status: paid?'paid' : (d<TODAY?'over':'soon')});
+  }));
+  return out.sort((a,b)=> a.d<b.d?-1 : a.d>b.d?1 : 0);
+}
+function schedSigned(s){ return s.t==='inc' ? (+s.v||0) : -(+s.v||0); }
+/* Провести плановый платёж: создаём настоящую операцию и помечаем дату оплаченной */
+function paySched(s, d){
+  const rec={ id:'u'+Date.now()+Math.random().toString(36).slice(2,6),
+    d, t:s.t||'exp', c:(s.c||'Прочее'), n:(s.title||''), a:(s.a||'Наличность'), v:+s.v||0 };
+  if(rec.t==='rep' && s.card){ rec.card=s.card; rec.a='Наличность'; }
+  if(rec.t==='trn' && s.to) rec.to=s.to;
+  S.user.push(rec);
+  s.done=s.done||{}; s.done[d]=rec.id;
+  save();
+  return rec;
+}
+function unpaySched(s, d){
+  const id = s.done && s.done[d];
+  if(!id) return;
+  S.user = S.user.filter(x=>x.id!==id);
+  delete s.done[d];
+  save();
+}
+/* Плановые поступления 10-го и 25-го в окне — берём из модели вкладки «Месяц».
+   Если вы завели собственные правила с типом «Доход», план не подмешиваем, чтобы не задвоить. */
+function plannedIncomeIn(from, to){
+  if(sched().some(s=>s.t==='inc')) return {};
+  const out={};
+  let d=from;
+  while(d<=to){
+    if(payDatesOf(d.slice(0,7)).includes(d)){
+      const v=payPlanned(d);
+      if(v) out[d]=(out[d]||0)+v;
+    }
+    d=addDays(d,1);
+  }
+  return out;
+}
+/* Прогноз остатка вперёд: сейчас на счетах − плановые платежи + плановые поступления */
+function cashForecast(days){
+  const from=TODAY, to=addDays(TODAY, days);
+  const items=schedItems(from, to).filter(i=>!i.paid);
+  const byDay={};
+  items.forEach(i=>{
+    if(i.s.t==='trn') return;                       // перевод между своими счетами баланс не меняет
+    byDay[i.d]=(byDay[i.d]||0)+schedSigned(i.s);
+  });
+  const plan=plannedIncomeIn(from, to);
+  Object.keys(plan).forEach(d=>{ byDay[d]=(byDay[d]||0)+plan[d]; });
+  const labels=[], pts=[], marks=[];
+  let v=assetsTotal();
+  for(let k=0;k<=days;k++){
+    const d=addDays(from,k), dt=new Date(d);
+    v += byDay[d]||0;
+    labels.push(dt.getDate()+' '+MON[dt.getMonth()]);
+    pts.push({y:v});
+    if(byDay[d]) marks.push({d, v:byDay[d]});
+  }
+  return {labels, pts, marks, plan, end:v, min:Math.min(...pts.map(p=>p.y)),
+          planTotal:Object.values(plan).reduce((s,x)=>s+x,0)};
+}
+/* Создать плановые погашения из дат платежа по картам */
+function billsFromCards(){
+  let n=0;
+  cards().forEach(c=>{
+    if(!c.due || !(+c.dueAmt)) return;
+    if(sched().some(s=>s.card===c.id && s.t==='rep')) return;
+    /* Это погашение в конце грейс-периода — событие разовое. Следующее зависит от новых
+       покупок, а не от календаря, поэтому ежемесячный повтор здесь только испортил бы прогноз.
+       Если по вашей карте платёж действительно ежемесячный — поменяйте правило в списке. */
+    sched().push({ id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+      title:'Платёж по карте '+c.name, t:'rep', c:'Погашение '+c.name, a:'Наличность',
+      card:c.id, v:+c.dueAmt, start:c.due, rule:'once', every:1, until:'', done:{} });
+    n++;
+  });
+  if(n) save();
+  return n;
+}
+
+/* ====================== БЮДЖЕТ С ПЕРЕНОСОМ ОСТАТКА ====================== */
+/* Как в Money Pro: перерасход уходит в минус следующего периода, недотрата — в плюс. */
+function budgetOf(c, avg){ return S.budgets[c] ?? (avg ? Math.round((avg[c]||0)/100)*100 : 0); }
+function monthsWithData(){
+  const set=new Set(allTx().filter(x=>x.t==='exp').map(x=>x.d.slice(0,7)));
+  return [...set].sort();
+}
+function budgetCarry(c, month, avg){
+  if(!S.budgetRollover) return 0;
+  const months=monthsWithData().filter(m=>m<month);
+  if(!months.length) return 0;
+  const start=S.rolloverFrom || months[0];
+  const spent={};
+  allTx().filter(x=>x.t==='exp'&&x.c===c).forEach(x=>{ spent[x.d.slice(0,7)]=(spent[x.d.slice(0,7)]||0)+x.v; });
+  const b=budgetOf(c, avg);
+  let carry=0;
+  months.filter(m=>m>=start).forEach(m=>{ carry += b-(spent[m]||0); });
+  return carry;
+}
 function addForm(p){
   return `
   <div class="row" style="grid-template-columns:1.1fr 1fr;gap:10px">
@@ -1020,8 +1544,17 @@ function addForm(p){
       <input type="text" id="${p}_c" list="cats" placeholder="Еда"></div>
     <div><label class="f" id="${p}_alab">Чем платили</label>
       <select id="${p}_a">
-        <option value="Наличность">Наличность / дебетовая</option>
+        ${liveAccounts().filter(a=>a.type!=='credit').length
+          ? liveAccounts().filter(a=>a.type!=='credit').map(a=>`<option value="${esc(a.acc)}">${esc(a.name)}</option>`).join('')
+          : '<option value="Наличность">Наличность / дебетовая</option>'}
         ${cards().map(c=>`<option value="${esc(c.acc)}">${esc(c.name)} — свободно ${fmt(c.limit-cardDebt(c))}</option>`).join('')}
+      </select></div>
+  </div>
+  <div class="row hidden" id="${p}_torow" style="grid-template-columns:1fr;gap:10px;margin-top:10px">
+    <div><label class="f">Куда переводим</label>
+      <select id="${p}_to">
+        ${liveAccounts().filter(a=>a.type!=='credit').map(a=>`<option value="${esc(a.acc)}">${esc(a.name)} — ${fmt(accBalance(a))}</option>`).join('')
+          || '<option value="Наличность">Наличность</option>'}
       </select></div>
   </div>
   <div class="row hidden" id="${p}_grow" style="grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
@@ -1043,6 +1576,7 @@ function addForm(p){
         <option value="exp">Расход</option>
         <option value="inc">Доход</option>
         <option value="rep">Погашение кредитки</option>
+        <option value="trn">Перевод между счетами</option>
       </select></div>
     <div><button class="btn primary" id="${p}_go">Добавить</button></div>
   </div>
@@ -1064,6 +1598,16 @@ function wireAddForm(p){
       v:Math.round(v*100)/100 };
     if(rec.t==='rep'){ rec.card=document.getElementById(p+'_card').value; rec.a='Наличность';
       const c=cardById(rec.card); if(c && !rec.c) rec.c=c.name; if(!rec.c||rec.c==='Прочее') rec.c='Погашение '+(c?c.name:''); }
+    if(rec.t==='trn'){
+      rec.to=(document.getElementById(p+'_to')||{}).value||'';
+      if(!rec.to || rec.to===rec.a){
+        document.getElementById(p+'_msg').textContent='Выберите другой счёт получателя — перевод сам себе смысла не имеет';
+        return;
+      }
+      const from=accByAcc(rec.a), to=accByAcc(rec.to);
+      rec.c='Перевод';
+      if(!rec.n) rec.n=(from?from.name:rec.a)+' → '+(to?to.name:rec.to);
+    }
     // покупка картой -> создаём транш (грейс или рассрочка)
     if(rec.t==='exp'){
       const c=cards().find(x=>x.acc===rec.a);
@@ -1091,11 +1635,12 @@ function wireAddForm(p){
   const ts=document.getElementById(p+'_t');
   const as=document.getElementById(p+'_a');
   const sync=()=>{
-    const isRep=ts.value==='rep';
+    const isRep=ts.value==='rep', isTrn=ts.value==='trn';
     const onCard = ts.value==='exp' && cards().some(c=>c.acc===as.value);
     document.getElementById(p+'_cardrow').classList.toggle('hidden',!isRep);
     document.getElementById(p+'_grow').classList.toggle('hidden',!onCard);
-    document.getElementById(p+'_alab').textContent = isRep?'Откуда платим':'Чем платили';
+    const tr=document.getElementById(p+'_torow'); if(tr) tr.classList.toggle('hidden',!isTrn);
+    document.getElementById(p+'_alab').textContent = isRep?'Откуда платим':isTrn?'Откуда переводим':'Чем платили';
     as.disabled = isRep;
     if(onCard){ const c=cards().find(x=>x.acc===as.value);
       document.getElementById(p+'_g').placeholder='как у карты — '+(c?c.grace:0)+' дн.'; }
@@ -1338,6 +1883,618 @@ V.month.after = () => {
   };
 };
 
+/* ---------- СЧЕТА ---------- */
+let accOpen = null;
+V.acc = () => {
+  const list=liveAccounts();
+  const hidden=accounts().filter(a=>a.archived);
+  const nw=netWorth(), assets=assetsTotal(), debts=debtsTotal();
+  const diff = assets - cashNow();
+  const cred=creditLimitTotal();
+  return `
+  <div class="grid g2 sec">
+    <div class="hero" style="margin:0">
+      <div class="lbl">Капитал — всё своё за вычетом долгов</div>
+      <div class="big" style="color:${nw<0?'var(--crit)':'var(--s1)'}">${fmt(nw)}</div>
+      <div class="sub">на счетах ${fmt(assets)} · долг по картам ${fmt(debts)}</div>
+      <div class="bar" title="Свои деньги и долг">
+        <i style="width:${assets+debts>0?clamp(assets/(assets+debts)*100,0,100):0}%;background:var(--s3)"></i>
+        <i style="width:${assets+debts>0?clamp(debts/(assets+debts)*100,0,100):0}%;background:var(--s2)"></i>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--s3)"></i> Активы ${fmt(assets)}</span>
+        <span><i class="dot" style="background:var(--s2)"></i> Долги ${fmt(debts)}</span>
+        <span style="margin-left:auto;color:var(--muted)">счетов: ${list.length}</span>
+      </div>
+      ${Math.abs(diff)>1?`<div class="warnbox" style="margin-top:14px">⚠ Сумма остатков по счетам — ${fmt(assets)},
+        а сводный остаток наличных на вкладке «Лимит» — ${fmt(cashNow())}. Расхождение ${fmt(Math.abs(diff))}.
+        Обычно это значит, что начальные остатки разнесены по счетам не полностью: сейчас в сумме ${fmt(openingSum())},
+        а на ${dmy(ps())} было ${fmt(+S.startBalance||0)}.</div>`
+      :`<div class="okbox" style="margin-top:14px">✓ Остатки по счетам сходятся со сводным остатком наличных — ${fmt(assets)}.</div>`}
+    </div>
+
+    <div class="hero" style="margin:0">
+      <div class="lbl">Кредитные карты — свободный лимит</div>
+      <div class="big" style="color:var(--s3)">${fmt(cred-debts)}</div>
+      <div class="sub">общий лимит ${fmt(cred)} · использовано ${fmt(debts)} (${cred>0?(debts/cred*100).toFixed(1):0}%)</div>
+      <div class="bar">
+        <i style="width:${cred>0?clamp(debts/cred*100,0,100):0}%;background:var(--s2)"></i>
+        <i style="width:${cred>0?100-clamp(debts/cred*100,0,100):100}%;background:var(--grid)"></i>
+      </div>
+      <table style="margin-top:14px">
+        ${list.filter(a=>a.type==='credit').map(a=>{
+          const c=accCardOf(a), bal=accBalance(a);
+          return `<tr><td>${esc(a.name)}<div class="mini">${c&&c.due?'платёж '+dmy(c.due)+(+c.dueAmt?' — '+fmt(+c.dueAmt):''):'дата платежа не задана'}</div></td>
+            <td class="num" style="color:${bal<0?'var(--s2)':'var(--good-text)'}">${fmt(bal)}</td></tr>`;
+        }).join('')||'<tr><td class="mini">Кредитных карт нет</td><td></td></tr>'}
+      </table>
+      <div class="mini" style="margin-top:10px">Лимиты, грейс-периоды и даты платежа настраиваются во вкладке <b>«Кредитки»</b>.</div>
+    </div>
+  </div>
+
+  <div class="card sec">
+    <div class="toolbar">
+      <h2 style="margin:0">Мои счета <span class="chip">${list.length}</span></h2>
+      <div style="flex:1"></div>
+      <button class="btn sm" id="accRebuild">Пересобрать из операций</button>
+      <button class="btn sm primary" id="accAdd">+ Новый счёт</button>
+    </div>
+    <div class="mini" style="margin:-6px 0 12px">
+      Начальный остаток — сколько было на счёте на ${dmy(ps())}, дату старта плана. В сумме по всем некредитным
+      счетам он должен давать ${fmt(+S.startBalance||0)}. Остаток кредитки считается из долга и не редактируется здесь.
+      Нажмите на число операций, чтобы посмотреть движение по счёту.
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Счёт</th><th>Тип</th><th class="num">Начальный остаток</th><th class="num">Операций</th><th class="num">Остаток сейчас</th><th></th></tr></thead>
+      <tbody>
+      ${list.map(a=>{
+        const bal=accBalance(a), ops=accOps(a), isCred=a.type==='credit';
+        return `<tr${accOpen===a.id?' style="background:color-mix(in srgb,var(--s1) 7%,transparent)"':''}>
+          <td><input type="text" class="accName" data-id="${a.id}" value="${esc(a.name)}" style="width:180px;padding:4px 8px">
+            <div class="mini">в операциях: ${esc(a.acc)}</div></td>
+          <td><select class="accType" data-id="${a.id}" style="width:auto;padding:4px 8px">
+            ${Object.keys(ACC_TYPES).map(k=>`<option value="${k}"${a.type===k?' selected':''}>${ACC_TYPES[k]}</option>`).join('')}
+          </select></td>
+          <td class="num">${isCred?'<span class="mini">из долга</span>'
+            :`<input type="number" class="accOpen" data-id="${a.id}" value="${+a.opening||0}" step="1000" style="width:120px;text-align:right;padding:4px 8px">`}</td>
+          <td class="num"><button class="btn sm accOps${accOpen===a.id?' primary':''}" data-id="${a.id}" style="min-width:52px">${ops.length}${accOpen===a.id?' ▲':''}</button></td>
+          <td class="num"><b style="color:${bal<0?'var(--crit)':ACC_COLOR[a.type]}">${fmt(bal)}</b></td>
+          <td><button class="btn sm danger accHide" data-id="${a.id}" title="Убрать из списка">×</button></td>
+        </tr>`;}).join('')}
+      </tbody></table></div>
+    <table style="margin-top:12px">
+      <tr><td><b>Итого активы</b></td><td class="num"><b>${fmt(assets)}</b></td></tr>
+      <tr><td>Начальные остатки в сумме</td><td class="num" style="color:${Math.abs(openingSum()-(+S.startBalance||0))>1?'var(--warn)':'var(--good-text)'}">${fmt(openingSum())} из ${fmt(+S.startBalance||0)}</td></tr>
+    </table>
+    ${hidden.length?`<div class="mini" style="margin-top:10px">Убранные: ${hidden.map(a=>`<span class="chip">${esc(a.name)}</span>`).join(' ')}
+      <button class="btn sm" id="accUnhide">Вернуть все</button></div>`:''}
+  </div>
+
+  ${accOpen ? (()=>{ const a=accById(accOpen); if(!a) return '';
+    const ops=accOps(a);
+    return `<div class="card sec" id="accCard" style="border-color:var(--s1)">
+      <div class="toolbar">
+        <h2 style="margin:0">Движение по счёту «${esc(a.name)}»</h2>
+        <span class="chip">${ops.length} оп. · остаток ${fmt(accBalance(a))}</span>
+        <div style="flex:1"></div>
+        <button class="btn sm" id="accClose">Свернуть</button>
+      </div>
+      ${ops.length?txTable(ops.slice(0,300), true):'<div class="mini">Операций по этому счёту нет.</div>'}
+    </div>`;})() : ''}
+
+  <div class="card">
+    <h2>Перевод между счетами</h2>
+    <div class="mini" style="margin:-6px 0 12px">Перевод не расход и не доход — он только двигает деньги между вашими счетами
+      и на лимит не влияет. Погашение кредитки вносите типом <b>«Погашение»</b>, чтобы уменьшился долг.</div>
+    ${addForm('tr')}
+  </div>`;
+};
+V.acc.after = () => {
+  wireAddForm('tr'); wireDelete();
+  const ts=document.getElementById('tr_t'); if(ts){ ts.value='trn'; ts.dispatchEvent(new Event('change')); }
+  document.querySelectorAll('.accName').forEach(i=>i.onchange=()=>{
+    const a=accById(i.dataset.id); if(a){ a.name=i.value.trim()||a.acc; save(); render(); }
+  });
+  document.querySelectorAll('.accType').forEach(i=>i.onchange=()=>{
+    const a=accById(i.dataset.id); if(a){ a.type=i.value; save(); render(); }
+  });
+  document.querySelectorAll('.accOpen').forEach(i=>i.onchange=()=>{
+    const a=accById(i.dataset.id); if(a){ a.opening=+i.value||0; save(); render(); }
+  });
+  document.querySelectorAll('.accOps').forEach(b=>b.onclick=()=>{
+    accOpen = accOpen===b.dataset.id ? null : b.dataset.id; render();
+  });
+  const ac=document.getElementById('accClose'); if(ac) ac.onclick=()=>{ accOpen=null; render(); };
+  document.querySelectorAll('.accHide').forEach(b=>b.onclick=()=>{
+    const a=accById(b.dataset.id);
+    if(a && confirm(`Убрать счёт «${a.name}» из списка? Операции останутся на месте.`)){
+      a.archived=true; if(accOpen===a.id) accOpen=null; save(); render();
+    }
+  });
+  const uh=document.getElementById('accUnhide');
+  if(uh) uh.onclick=()=>{ accounts().forEach(a=>delete a.archived); save(); render(); };
+  const rb=document.getElementById('accRebuild');
+  if(rb) rb.onclick=()=>{
+    if(confirm('Собрать список счетов заново из операций и карт? Названия и начальные остатки, заданные вручную, будут потеряны.')){
+      buildAccounts(); accOpen=null; save(); render();
+    }
+  };
+  const ad=document.getElementById('accAdd');
+  if(ad) ad.onclick=()=>{
+    const name=prompt('Название нового счёта'); if(!name || !name.trim()) return;
+    const n=name.trim();
+    if(accounts().some(a=>a.acc===n)){ alert('Счёт с таким названием уже есть'); return; }
+    accounts().push({id:'ac'+Math.random().toString(36).slice(2,8), name:n, type:'cash', acc:n, opening:0});
+    save(); render();
+  };
+};
+
+/* ---------- ПЛАТЕЖИ: КАЛЕНДАРЬ ПЛАНОВЫХ И ПОВТОРЯЮЩИХСЯ ---------- */
+let schedEdit = null;
+V.bills = () => {
+  const horizon=45;
+  const items=schedItems(addDays(TODAY,-120), addDays(TODAY,horizon));
+  const over=items.filter(i=>i.status==='over');
+  const soon=items.filter(i=>i.status==='soon');
+  const soon30=soon.filter(i=>i.d<=addDays(TODAY,30));
+  const outSum=soon30.filter(i=>i.s.t!=='inc'&&i.s.t!=='trn').reduce((s,i)=>s+(+i.s.v||0),0);
+  const plan30=plannedIncomeIn(TODAY, addDays(TODAY,30));
+  const inSum =soon30.filter(i=>i.s.t==='inc').reduce((s,i)=>s+(+i.s.v||0),0)
+             + Object.values(plan30).reduce((s,x)=>s+x,0);
+  const overSum=over.reduce((s,i)=>i.s.t==='inc'?s:s+(+i.s.v||0),0);
+  const fc=cashForecast(60);
+  const cash=assetsTotal();
+
+  const T={exp:'Расход',inc:'Доход',rep:'Погашение',trn:'Перевод'};
+  const C={exp:'var(--s2)',inc:'var(--s1)',rep:'var(--s3)',trn:'var(--s4)'};
+
+  const box = over.length
+    ? `<div class="critbox">✕ Просрочено платежей: <b>${over.length}</b> на <b>${fmt(overSum)}</b>. Самый старый — ${dmy(over[0].d)}.</div>`
+    : fc.min<0
+    ? `<div class="warnbox">⚠ Если провести все плановые платежи, к ${dmy(addDays(TODAY,60))} остаток уйдёт в минус — худшая точка ${fmt(fc.min)}. Не хватает поступлений или надо двигать сроки.</div>`
+    : `<div class="okbox">✓ Просроченного нет. С учётом всех плановых платежей через 60 дней на счетах останется <b>${fmt(fc.end)}</b>.</div>`;
+
+  /* группировка ближайших по дате */
+  const groups={};
+  soon.forEach(i=>{ (groups[i.d]=groups[i.d]||[]).push(i); });
+  const days=Object.keys(groups).sort();
+
+  return `
+  <div class="grid g4 sec">
+    <div class="card tile"><div class="lbl">К оплате за 30 дней</div>
+      <div class="val" style="color:var(--s2)">${fmt(outSum)}</div>
+      <div class="note">платежей: ${soon30.filter(i=>i.s.t!=='inc').length}</div></div>
+    <div class="card tile"><div class="lbl">Поступит за 30 дней</div>
+      <div class="val" style="color:var(--good-text)">${fmt(inSum)}</div>
+      <div class="note">${Object.keys(plan30).length?'по плану '+Object.keys(plan30).map(dm).join(', ')+' · ':''}сальдо ${inSum-outSum>=0?'+':''}${fmt(inSum-outSum)}</div></div>
+    <div class="card tile"><div class="lbl">Просрочено</div>
+      <div class="val" style="color:${over.length?'var(--crit)':'var(--good-text)'}">${over.length?fmt(overSum):'нет'}</div>
+      <div class="note">${over.length?over.length+' шт. — проведите или удалите':'всё вовремя'}</div></div>
+    <div class="card tile"><div class="lbl">На счетах сейчас</div>
+      <div class="val">${fmt(cash)}</div>
+      <div class="note">через 60 дн. ${fmt(fc.end)}</div></div>
+  </div>
+
+  <div class="card sec" style="padding:0;border:0;background:none">${box}</div>
+
+  <div class="card sec">
+    <h2>Прогноз остатка на 60 дней</h2>
+    <div class="mini" style="margin:-8px 0 10px">Текущий остаток по счетам минус все неоплаченные плановые платежи по их датам,
+      плюс поступления ${payDays().join('-го и ')}-го из вкладки «Месяц»${fc.planTotal?' — за 60 дней это '+fmt(fc.planTotal):''}.
+      Ступеньки вниз — списания, вверх — зарплата. Заведёте свои правила с типом «Доход» — план перестанет подмешиваться.</div>
+    <div id="fcast"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--s1)"></i> Прогноз остатка</span>
+      <span style="margin-left:auto;color:var(--muted)">минимум ${fmt(fc.min)}${fc.min<0?' — уйдёт в минус':''}</span>
+    </div>
+  </div>
+
+  <div class="card sec">
+    <div class="toolbar">
+      <h2 style="margin:0">Ближайшие ${horizon} дней</h2>
+      <span class="chip">${soon.length} платежей</span>
+      <div style="flex:1"></div>
+    </div>
+    ${over.length?`<div class="mini" style="margin:-6px 0 10px;color:var(--crit)">Сначала просроченные — их дата уже прошла, а отметки об оплате нет.</div>`:''}
+    ${over.length?`<div class="scroll" style="max-height:220px"><table>
+      <thead><tr><th>Дата</th><th>Платёж</th><th>Счёт</th><th class="num">Сумма</th><th></th></tr></thead><tbody>
+      ${over.map(i=>`<tr>
+        <td style="white-space:nowrap;color:var(--crit)">${dmy(i.d)}<div class="mini">просрочено ${daysBetween(i.d,TODAY)} дн.</div></td>
+        <td>${esc(i.s.title||i.s.c)}<div class="mini"><span class="dot" style="background:${C[i.s.t]}"></span>${T[i.s.t]} · ${esc(i.s.c||'')}</div></td>
+        <td class="mini">${esc(i.s.a||'')}</td>
+        <td class="num">${fmt(+i.s.v||0)}</td>
+        <td><button class="btn sm primary payNow" data-s="${i.s.id}" data-d="${i.d}">Провести</button>
+            <button class="btn sm skipNow" data-s="${i.s.id}" data-d="${i.d}">Пропустить</button></td>
+      </tr>`).join('')}
+      </tbody></table></div>`:''}
+    ${days.length?`<div class="scroll"><table>
+      <thead><tr><th>Дата</th><th>Платёж</th><th>Счёт</th><th class="num">Сумма</th><th></th></tr></thead><tbody>
+      ${days.map(d=>{
+        const dd=daysBetween(TODAY,d);
+        return groups[d].map((i,k)=>`<tr>
+          <td style="white-space:nowrap">${k?'':dmy(d)}${k?'':`<div class="mini">${dd===0?'сегодня':dd===1?'завтра':'через '+dd+' дн.'}</div>`}</td>
+          <td>${esc(i.s.title||i.s.c)}<div class="mini"><span class="dot" style="background:${C[i.s.t]}"></span>${T[i.s.t]} · ${RULES[i.s.rule]||''}</div></td>
+          <td class="mini">${esc(i.s.a||'')}</td>
+          <td class="num" style="color:${i.s.t==='inc'?'var(--good-text)':'inherit'}">${i.s.t==='inc'?'+':'−'}${fmt(+i.s.v||0).replace('−','')}</td>
+          <td><button class="btn sm primary payNow" data-s="${i.s.id}" data-d="${i.d}">Провести</button></td>
+        </tr>`).join('');}).join('')}
+      </tbody></table></div>`
+    :`<div class="mini">Плановых платежей в ближайшие ${horizon} дней нет.</div>`}
+  </div>
+
+  <div class="card sec">
+    <div class="toolbar">
+      <h2 style="margin:0">Плановые платежи <span class="chip">${sched().length}</span></h2>
+      <div style="flex:1"></div>
+      <button class="btn sm" id="fromCards">Создать из дат по картам</button>
+      <button class="btn sm primary" id="schedNew">+ Новый платёж</button>
+    </div>
+    <div class="mini" style="margin:-6px 0 12px">Правило задаёт, как платёж повторяется. Проведённые даты отмечаются,
+      и повторно уже не предлагаются. Удаление правила не трогает уже проведённые операции.
+      Платежи, созданные из карт, ставятся разовыми: погашение в конце грейса — событие одноразовое,
+      следующее зависит от новых покупок. Если у вас платёж ежемесячный — смените правило здесь.</div>
+    ${sched().length?`<div class="scroll"><table>
+      <thead><tr><th>Название</th><th>Тип</th><th class="num key">Сумма</th><th>Повтор</th><th>Ближайший</th><th class="num">Проведено</th><th></th></tr></thead><tbody>
+      ${sched().map(s=>{
+        const next=occurrences(s, TODAY, addDays(TODAY,400)).find(d=>!(s.done&&s.done[d]));
+        const cnt=Object.keys(s.done||{}).length;
+        return `<tr${schedEdit===s.id?' style="background:color-mix(in srgb,var(--s1) 7%,transparent)"':''}>
+          <td>${esc(s.title||s.c)}<div class="mini">${esc(s.c||'')} · ${esc(s.a||'')}</div></td>
+          <td><span class="dot" style="background:${C[s.t]}"></span>${T[s.t]}</td>
+          <td class="num">${fmt(+s.v||0)}</td>
+          <td class="mini">${RULES[s.rule]||s.rule}${s.until?'<br>до '+dmy(s.until):''}</td>
+          <td class="mini">${next?dmy(next):'—'}</td>
+          <td class="num">${cnt}</td>
+          <td><button class="btn sm schedEd" data-id="${s.id}">${schedEdit===s.id?'Закрыть':'Править'}</button>
+              <button class="btn sm danger schedDel" data-id="${s.id}">×</button></td>
+        </tr>`;}).join('')}
+      </tbody></table></div>`
+    :`<div class="mini">Плановых платежей пока нет. Проще всего начать с кнопки «Создать из дат по картам» —
+       она возьмёт даты и суммы платежей из вкладки «Кредитки».</div>`}
+  </div>
+
+  ${schedEdit ? schedForm(sched().find(s=>s.id===schedEdit)) : ''}`;
+};
+
+function schedForm(s){
+  if(!s) return '';
+  const accs=liveAccounts();
+  return `<div class="card" id="schedCard" style="border-color:var(--s1)">
+    <h2>Плановый платёж</h2>
+    <div class="row" style="grid-template-columns:1.4fr 1fr;gap:10px">
+      <div><label class="f">Название</label><input type="text" id="sf_title" value="${esc(s.title||'')}" placeholder="Аренда, подписка, зарплата"></div>
+      <div><label class="f">Сумма, ₽</label><input type="number" id="sf_v" value="${+s.v||0}" step="100"></div>
+    </div>
+    <div class="row" style="grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px">
+      <div><label class="f">Тип</label>
+        <select id="sf_t">
+          <option value="exp"${s.t==='exp'?' selected':''}>Расход</option>
+          <option value="inc"${s.t==='inc'?' selected':''}>Доход</option>
+          <option value="rep"${s.t==='rep'?' selected':''}>Погашение кредитки</option>
+        </select></div>
+      <div><label class="f">Категория</label><input type="text" id="sf_c" list="cats" value="${esc(s.c||'')}"></div>
+      <div><label class="f">Счёт</label>
+        <select id="sf_a">${accs.filter(a=>a.type!=='credit').map(a=>`<option value="${esc(a.acc)}"${s.a===a.acc?' selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
+    </div>
+    <div class="row" style="grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px">
+      <div><label class="f">Первый платёж</label><input type="date" id="sf_start" value="${s.start||TODAY}"></div>
+      <div><label class="f">Повтор</label>
+        <select id="sf_rule">${Object.keys(RULES).map(k=>`<option value="${k}"${s.rule===k?' selected':''}>${RULES[k]}</option>`).join('')}</select></div>
+      <div><label class="f">Заканчивая (необязательно)</label><input type="date" id="sf_until" value="${s.until||''}"></div>
+    </div>
+    <div class="row hidden" id="sf_cardrow" style="grid-template-columns:1fr;gap:10px;margin-top:10px">
+      <div><label class="f">Какую карту гасим</label>
+        <select id="sf_card">${cards().map(c=>`<option value="${c.id}"${s.card===c.id?' selected':''}>${esc(c.name)} — долг ${fmt(cardDebt(c))}</option>`).join('')}</select></div>
+    </div>
+    <div class="flexrow" style="margin-top:14px">
+      <button class="btn primary" id="sf_save">Сохранить</button>
+      <button class="btn" id="sf_cancel">Отмена</button>
+      <div style="flex:1"></div>
+      <span class="mini">Проведено дат: ${Object.keys(s.done||{}).length}</span>
+    </div>
+  </div>`;
+}
+
+V.bills.after = () => {
+  const fc=cashForecast(60);
+  const el=document.getElementById('fcast');
+  if(el){
+    el.innerHTML=lineChart(fc.labels, [{name:'Прогноз остатка', color:'var(--s1)', pts:fc.pts, fill:true}], {h:250});
+    bindTips(el);
+  }
+  document.querySelectorAll('.payNow').forEach(b=>b.onclick=()=>{
+    const s=sched().find(x=>x.id===b.dataset.s); if(!s) return;
+    paySched(s, b.dataset.d); render();
+  });
+  document.querySelectorAll('.skipNow').forEach(b=>b.onclick=()=>{
+    const s=sched().find(x=>x.id===b.dataset.s); if(!s) return;
+    s.skip=s.skip||{}; s.done=s.done||{}; s.done[b.dataset.d]='skip'; save(); render();
+  });
+  document.querySelectorAll('.schedEd').forEach(b=>b.onclick=()=>{
+    schedEdit = schedEdit===b.dataset.id ? null : b.dataset.id; render();
+  });
+  document.querySelectorAll('.schedDel').forEach(b=>b.onclick=()=>{
+    const s=sched().find(x=>x.id===b.dataset.id); if(!s) return;
+    if(!confirm(`Удалить плановый платёж «${s.title||s.c}»? Уже проведённые операции останутся.`)) return;
+    S.sched=sched().filter(x=>x.id!==s.id);
+    if(schedEdit===s.id) schedEdit=null;
+    save(); render();
+  });
+  const fcb=document.getElementById('fromCards');
+  if(fcb) fcb.onclick=()=>{
+    const n=billsFromCards();
+    alert(n?`Создано плановых платежей: ${n}. Проверьте суммы и правила повтора.`:'Все карты уже есть в списке либо у них не заданы дата и сумма платежа.');
+    render();
+  };
+  const nb=document.getElementById('schedNew');
+  if(nb) nb.onclick=()=>{
+    const s={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+      title:'', t:'exp', c:'', a:(liveAccounts().find(a=>a.type!=='credit')||{acc:'Наличность'}).acc,
+      v:0, start:TODAY, rule:'monthly', every:1, until:'', done:{}};
+    sched().push(s); schedEdit=s.id; save(); render();
+  };
+
+  /* форма правки */
+  const st=document.getElementById('sf_t');
+  if(st){
+    const sync=()=>document.getElementById('sf_cardrow').classList.toggle('hidden', st.value!=='rep');
+    st.onchange=sync; sync();
+    document.getElementById('sf_cancel').onclick=()=>{ schedEdit=null; render(); };
+    document.getElementById('sf_save').onclick=()=>{
+      const s=sched().find(x=>x.id===schedEdit); if(!s) return;
+      s.title=document.getElementById('sf_title').value.trim();
+      s.v=Math.round((parseFloat(String(document.getElementById('sf_v').value).replace(',','.'))||0)*100)/100;
+      s.t=st.value;
+      s.c=document.getElementById('sf_c').value.trim()||(s.t==='inc'?'Зарплата':'Прочее');
+      s.a=document.getElementById('sf_a').value;
+      s.start=document.getElementById('sf_start').value||TODAY;
+      s.rule=document.getElementById('sf_rule').value;
+      s.until=document.getElementById('sf_until').value||'';
+      if(s.t==='rep'){ s.card=document.getElementById('sf_card').value; s.a='Наличность'; }
+      else delete s.card;
+      if(!s.title) s.title=s.c;
+      if(!s.v){ alert('Укажите сумму больше нуля'); return; }
+      schedEdit=null; save(); render();
+    };
+  }
+};
+
+/* ---------- В ДОЛГ ---------- */
+let loanEdit = null, loanRepayFor = null;
+V.loans = () => {
+  const t=loanTotals();
+  const list=loans().slice().sort((a,b)=>{
+    const ao=loanClosed(a)?1:0, bo=loanClosed(b)?1:0;
+    if(ao!==bo) return ao-bo;
+    return (a.due||a.d) < (b.due||b.d) ? -1 : 1;
+  });
+  const box = t.overdue.length
+    ? `<div class="critbox">✕ Просрочено: <b>${t.overdue.length}</b> на <b>${fmt(t.overdue.reduce((s,l)=>s+loanLeft(l),0))}</b>.
+       Самый старый срок — ${dmy(t.overdue[0].due)}.</div>`
+    : t.owedToMe||t.owedByMe
+    ? `<div class="okbox">✓ Просроченных долгов нет. Вам должны <b>${fmt(t.owedToMe)}</b>, вы должны <b>${fmt(t.owedByMe)}</b>.</div>`
+    : `<div class="okbox">✓ Открытых долгов нет.</div>`;
+
+  return `
+  <div class="grid g2 sec">
+    <div class="hero" style="margin:0">
+      <div class="lbl">Мне должны — не возвращённое</div>
+      <div class="big" style="color:${t.owedToMe>0?'var(--s4)':'var(--s3)'}">${fmt(t.owedToMe)}</div>
+      <div class="sub">открытых долгов: ${t.openOut}${t.overdue.length?` · просрочено ${t.overdue.length}`:''}</div>
+      <div class="bar" title="Возвращено из выданного">
+        <i style="width:${t.givenAll>0?clamp(t.backAll/t.givenAll*100,0,100):0}%;background:var(--s3)"></i>
+        <i style="width:${t.givenAll>0?100-clamp(t.backAll/t.givenAll*100,0,100):100}%;background:var(--grid)"></i>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--s3)"></i> Вернули ${fmt(t.backAll)}</span>
+        <span><i class="dot" style="background:var(--grid)"></i> Ещё за людьми ${fmt(t.owedToMe)}</span>
+        <span style="margin-left:auto;color:var(--muted)">всего выдано ${fmt(t.givenAll)}</span>
+      </div>
+      <div class="mini" style="margin-top:10px">Выдача записывается расходом, возврат — доходом,
+        поэтому наличные и лимит меняются сами. Отдельного учёта «мимо кассы» здесь нет.</div>
+    </div>
+    <div class="hero" style="margin:0">
+      <div class="lbl">Я должен — не отданное</div>
+      <div class="big" style="color:${t.owedByMe>0?'var(--crit)':'var(--s3)'}">${fmt(t.owedByMe)}</div>
+      <div class="sub">открытых займов: ${t.openIn}</div>
+      <table style="margin-top:14px">
+        <tr><td>Мне должны</td><td class="num" style="color:var(--s4)">${fmt(t.owedToMe)}</td></tr>
+        <tr><td>− Я должен</td><td class="num" style="color:var(--crit)">${fmt(t.owedByMe)}</td></tr>
+        <tr style="border-top:2px solid var(--ring)"><td><b>= Сальдо по долгам</b></td>
+          <td class="num"><b style="color:${t.owedToMe-t.owedByMe<0?'var(--crit)':'var(--s3)'}">${fmt(t.owedToMe-t.owedByMe)}</b></td></tr>
+      </table>
+      <div class="mini" style="margin-top:10px">Долги людям — не то же самое, что долг по кредиткам:
+        он живёт во вкладке <b>«Кредитки»</b> и в капитале на вкладке <b>«Счета»</b>.</div>
+    </div>
+  </div>
+
+  <div class="card sec" style="padding:0;border:0;background:none">${box}</div>
+
+  <div class="card sec">
+    <div class="toolbar">
+      <h2 style="margin:0">Долги <span class="chip">${list.length}</span></h2>
+      <div style="flex:1"></div>
+      <button class="btn sm" id="loanAdopt">Собрать из операций</button>
+      <button class="btn sm primary" id="loanNew">+ Новый долг</button>
+    </div>
+    <div class="mini" style="margin:-6px 0 12px">
+      При первой загрузке данных долги собираются из истории сами: расходы в категориях со словом
+      «в долг» плюс возвраты к ним по совпадению имени или суммы. Кнопка нужна, если вы внесли
+      новую выдачу через «Ввод расходов» — она подберёт то, чего ещё нет.
+      Имя, сумму, дату выдачи и дату возврата можно править — правки уходят в связанную операцию.
+    </div>
+    ${(()=>{ const c=loanCandidates();
+      return c.length?`<div class="warnbox" style="margin-bottom:12px">⚠ В операциях есть ${c.length}
+        ${c.length===1?'выдача в долг, которая':'выдач в долг, которые'} ещё не заведены как долг:
+        ${c.slice(0,4).map(x=>esc(x.n||x.c)+' — '+fmt(x.v)+' от '+dmy(x.d)).join('; ')}${c.length>4?' и другие':''}.
+        Нажмите «Собрать из операций».</div>`:''; })()}
+    ${list.length?`<div class="scroll"><table>
+      <thead><tr><th>Кому / от кого</th><th>Выдан</th><th>Вернуть до</th><th class="num">Сумма</th>
+        <th class="num">Вернули</th><th class="num">Остаток</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      ${list.map(l=>{
+        const left=loanLeft(l), rep=loanRepaid(l), closed=loanClosed(l), over=loanOverdue(l);
+        const dl=loanDaysLeft(l);
+        const st = closed ? '<span class="chip" style="color:var(--good-text)">закрыт</span>'
+          : over ? `<span class="chip" style="color:var(--crit)">просрочен ${daysBetween(l.due,TODAY)} дн.</span>`
+          : l.due ? `<span class="chip">через ${dl} дн.</span>`
+          : '<span class="chip" style="color:var(--muted)">срок не задан</span>';
+        return `<tr${loanEdit===l.id?' style="background:color-mix(in srgb,var(--s1) 7%,transparent)"':''}${closed?' style="opacity:.6"':''}>
+          <td><b>${esc(l.name)}</b><div class="mini">${l.dir==='out'?'я дал в долг':'я взял в долг'}${l.note?' · '+esc(l.note):''}</div></td>
+          <td class="mini">${dmy(l.d)}</td>
+          <td class="mini" style="color:${over?'var(--crit)':'inherit'}">${l.due?dmy(l.due):'—'}</td>
+          <td class="num">${fmt(+l.v||0)}</td>
+          <td class="num" style="color:${rep?'var(--good-text)':'inherit'}">${rep?fmt(rep):'—'}</td>
+          <td class="num"><b style="color:${left>0?(over?'var(--crit)':'var(--s4)'):'var(--good-text)'}">${fmt(left)}</b></td>
+          <td>${st}</td>
+          <td style="white-space:nowrap">
+            ${closed?'':`<button class="btn sm primary loanPay" data-id="${l.id}">Возврат</button>`}
+            <button class="btn sm loanEd" data-id="${l.id}">${loanEdit===l.id?'Закрыть':'Править'}</button>
+            <button class="btn sm danger loanDel" data-id="${l.id}">×</button>
+          </td>
+        </tr>`;}).join('')}
+      </tbody></table></div>`
+    :`<div class="mini">Долгов пока нет. Нажмите «Собрать из операций» — в вашей истории есть записи
+       в категориях «В долг» и «Возврат долга», они подтянутся сами.</div>`}
+  </div>
+
+  ${loanRepayFor ? (()=>{ const l=loanById(loanRepayFor); if(!l) return '';
+    return `<div class="card sec" style="border-color:var(--s3)">
+      <h2>Возврат по долгу «${esc(l.name)}»</h2>
+      <div class="mini" style="margin:-6px 0 12px">Осталось вернуть ${fmt(loanLeft(l))} из ${fmt(+l.v||0)}.
+        ${l.dir==='out'?'Создастся доход':'Создастся расход'} на указанную сумму.</div>
+      <div class="row" style="grid-template-columns:1fr 1fr 1.2fr;gap:10px">
+        <div><label class="f">Сумма, ₽</label><input type="number" id="rp_v" value="${loanLeft(l)}" step="100"></div>
+        <div><label class="f">Дата</label><input type="date" id="rp_d" value="${TODAY}"></div>
+        <div><label class="f">Куда/откуда</label>
+          <select id="rp_a">${liveAccounts().filter(a=>a.type!=='credit').map(a=>`<option value="${esc(a.acc)}"${(l.acc===a.acc)?' selected':''}>${esc(a.name)}</option>`).join('')||'<option value="Наличность">Наличность</option>'}</select></div>
+      </div>
+      <div class="flexrow" style="margin-top:14px">
+        <button class="btn primary" id="rp_go">Записать возврат</button>
+        <button class="btn" id="rp_cancel">Отмена</button>
+      </div>
+      ${(l.repays||[]).length?`<div class="mini" style="margin-top:14px">Уже возвращено:</div>
+        <table style="margin-top:6px">${l.repays.map(r=>`<tr>
+          <td class="mini">${dmy(r.d)}</td><td class="num">${fmt(+r.v||0)}</td>
+          <td class="mini">${esc(r.acc||'')}</td>
+          <td style="width:1%"><button class="btn sm danger rpDel" data-l="${l.id}" data-r="${r.id}">×</button></td>
+        </tr>`).join('')}</table>`:''}
+    </div>`;})() : ''}
+
+  ${loanEdit ? loanForm(loanById(loanEdit)) : ''}`;
+};
+
+function loanForm(l){
+  if(!l) return '';
+  const accs=liveAccounts().filter(a=>a.type!=='credit');
+  return `<div class="card" style="border-color:var(--s1)">
+    <h2>Карточка долга</h2>
+    <div class="row" style="grid-template-columns:1.4fr 1fr;gap:10px">
+      <div><label class="f">Кому дали / у кого взяли</label>
+        <input type="text" id="lf_name" value="${esc(l.name||'')}" placeholder="Имя человека"></div>
+      <div><label class="f">Сумма, ₽</label><input type="number" id="lf_v" value="${+l.v||0}" step="500"></div>
+    </div>
+    <div class="row" style="grid-template-columns:1fr 1fr 1fr 1.2fr;gap:10px;margin-top:10px">
+      <div><label class="f">Направление</label>
+        <select id="lf_dir">
+          <option value="out"${l.dir==='out'?' selected':''}>Я дал в долг</option>
+          <option value="in"${l.dir==='in'?' selected':''}>Я взял в долг</option>
+        </select></div>
+      <div><label class="f">Дата выдачи</label><input type="date" id="lf_d" value="${l.d||TODAY}"></div>
+      <div><label class="f">Вернуть до</label><input type="date" id="lf_due" value="${l.due||''}"></div>
+      <div><label class="f">Счёт</label>
+        <select id="lf_acc">${accs.map(a=>`<option value="${esc(a.acc)}"${l.acc===a.acc?' selected':''}>${esc(a.name)}</option>`).join('')||'<option value="Наличность">Наличность</option>'}</select></div>
+    </div>
+    <div class="row" style="grid-template-columns:1fr;gap:10px;margin-top:10px">
+      <div><label class="f">Заметка</label><input type="text" id="lf_note" value="${esc(l.note||'')}" placeholder="за что, на каких условиях"></div>
+    </div>
+    <div class="flexrow" style="margin-top:14px">
+      <button class="btn primary" id="lf_save">Сохранить</button>
+      <button class="btn" id="lf_cancel">Отмена</button>
+      <div style="flex:1"></div>
+      <span class="mini">${l.txId?'Связано с операцией от '+dmy(l.d)+' — правки уйдут в неё':'Операция будет создана при сохранении'}</span>
+    </div>
+  </div>`;
+}
+
+V.loans.after = () => {
+  document.querySelectorAll('.loanEd').forEach(b=>b.onclick=()=>{
+    loanEdit = loanEdit===b.dataset.id ? null : b.dataset.id; loanRepayFor=null; render();
+  });
+  document.querySelectorAll('.loanPay').forEach(b=>b.onclick=()=>{
+    loanRepayFor = loanRepayFor===b.dataset.id ? null : b.dataset.id; loanEdit=null; render();
+  });
+  document.querySelectorAll('.loanDel').forEach(b=>b.onclick=()=>{
+    const l=loanById(b.dataset.id); if(!l) return;
+    const has=!!l.txId || (l.repays||[]).some(r=>r.txId);
+    if(!confirm(`Удалить долг «${l.name}»?`)) return;
+    const withTx = has && confirm('Удалить и связанные операции тоже?\n\nОК — удалить операции (наличные вернутся как было).\nОтмена — оставить операции в истории.');
+    loanDelete(l, withTx);
+    if(loanEdit===l.id) loanEdit=null;
+    if(loanRepayFor===l.id) loanRepayFor=null;
+    render();
+  });
+  const ad=document.getElementById('loanAdopt');
+  if(ad) ad.onclick=()=>{
+    const n=loansAdopt();
+    alert(n?`Найдено и заведено долгов: ${n}. Проверьте имена и проставьте даты возврата.`
+           :'Новых записей в категориях со словом «долг» не нашлось — всё уже заведено.');
+    render();
+  };
+  const nb=document.getElementById('loanNew');
+  if(nb) nb.onclick=()=>{
+    const l={id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+      name:'', dir:'out', v:0, d:TODAY, due:'', acc:(liveAccounts().find(a=>a.type!=='credit')||{acc:'Наличность'}).acc,
+      note:'', repays:[], link:false};
+    loans().push(l); loanEdit=l.id; loanRepayFor=null; save(); render();
+  };
+
+  /* карточка правки */
+  const lf=document.getElementById('lf_save');
+  if(lf){
+    document.getElementById('lf_cancel').onclick=()=>{
+      const l=loanById(loanEdit);
+      if(l && !l.name && !+l.v) S.loans=loans().filter(x=>x.id!==l.id);   // пустая заготовка
+      loanEdit=null; save(); render();
+    };
+    lf.onclick=()=>{
+      const l=loanById(loanEdit); if(!l) return;
+      const name=document.getElementById('lf_name').value.trim();
+      const v=Math.round((parseFloat(String(document.getElementById('lf_v').value).replace(',','.'))||0)*100)/100;
+      if(!name){ alert('Впишите, кому дали или у кого взяли'); return; }
+      if(v<=0){ alert('Сумма должна быть больше нуля'); return; }
+      const due=document.getElementById('lf_due').value||'';
+      const d=document.getElementById('lf_d').value||TODAY;
+      if(due && due<d){ alert('Дата возврата раньше даты выдачи'); return; }
+      l.name=name; l.v=v; l.dir=document.getElementById('lf_dir').value;
+      l.d=d; l.due=due; l.acc=document.getElementById('lf_acc').value;
+      l.note=document.getElementById('lf_note').value.trim();
+      if(l.link===false){ delete l.link; const tx=loanTxFor(l); S.user.push(tx); l.txId=tx.id; }
+      else loanSync(l);
+      loanEdit=null; save(); render();
+    };
+  }
+  /* карточка возврата */
+  const rg=document.getElementById('rp_go');
+  if(rg){
+    document.getElementById('rp_cancel').onclick=()=>{ loanRepayFor=null; render(); };
+    rg.onclick=()=>{
+      const l=loanById(loanRepayFor); if(!l) return;
+      const v=parseFloat(String(document.getElementById('rp_v').value).replace(',','.'));
+      if(!v||v<=0){ alert('Введите сумму больше нуля'); return; }
+      if(v>loanLeft(l)+0.01 && !confirm(`Сумма больше остатка (${fmt(loanLeft(l))}). Всё равно записать?`)) return;
+      loanRepay(l, document.getElementById('rp_d').value||TODAY, v, document.getElementById('rp_a').value);
+      if(loanClosed(l)) loanRepayFor=null;
+      render();
+    };
+    document.querySelectorAll('.rpDel').forEach(b=>b.onclick=()=>{
+      const l=loanById(b.dataset.l); if(!l) return;
+      if(!confirm('Удалить этот возврат вместе с операцией?')) return;
+      loanRepayDelete(l, b.dataset.r); render();
+    });
+  }
+};
+
 /* ---------- 2. ВВОД ---------- */
 let mergeFor = null;
 let openCat  = null;
@@ -1480,16 +2637,17 @@ V.add.after = () => {
   if(uh) uh.onclick=()=>{ S.catHidden=[]; save(); render(); };
 };
 function txTable(list, del){
-  const T={exp:'Расход',inc:'Доход',rep:'Погашение'};
-  const C={exp:'var(--s2)',inc:'var(--s1)',rep:'var(--s3)'};
+  const T={exp:'Расход',inc:'Доход',rep:'Погашение',trn:'Перевод'};
+  const C={exp:'var(--s2)',inc:'var(--s1)',rep:'var(--s3)',trn:'var(--s4)'};
   return `<div class="scroll"><table><thead><tr>
     <th>Дата</th><th>Тип</th><th>Категория</th><th>Описание</th><th>Счёт</th><th class="num">Сумма</th>${del?'<th></th>':''}
   </tr></thead><tbody>`+
   list.map(x=>`<tr>
     <td style="white-space:nowrap">${x.d.slice(8,10)}.${x.d.slice(5,7)}.${x.d.slice(0,4)}</td>
     <td><span class="dot" style="background:${C[x.t]}"></span> ${T[x.t]}</td>
-    <td>${esc(x.c)}</td><td class="mini">${esc(x.n)}</td><td class="mini">${esc(x.a)}</td>
-    <td class="num" style="color:${x.t==='inc'?'var(--good-text)':'inherit'}">${x.t==='inc'?'+':'−'}${fmt(x.v,2).replace('−','')}</td>
+    <td>${esc(x.c)}</td><td class="mini">${esc(x.n)}</td>
+    <td class="mini">${x.t==='trn'&&x.to ? esc(x.a)+' → '+esc(x.to) : esc(x.a)}</td>
+    <td class="num" style="color:${x.t==='inc'?'var(--good-text)':x.t==='trn'?'var(--muted)':'inherit'}">${x.t==='inc'?'+':x.t==='trn'?'':'−'}${fmt(x.v,2).replace('−','')}</td>
     ${del?`<td><button class="btn sm danger del" data-id="${x.id}">×</button></td>`:''}
   </tr>`).join('')+`</tbody></table></div>`;
 }
@@ -1510,50 +2668,121 @@ function monthlyAvgByCat(){
   const r={}; for(const k in m) r[k]=m[k]/nm;
   return r;
 }
+let budMonth = null;                       // null = текущий месяц
 V.budget = () => {
   const avg=monthlyAvgByCat();
-  const cm=TODAY.slice(0,7);
+  const now=TODAY.slice(0,7);
+  const cm=budMonth||now;
+  const isNow=cm===now;
+  const months=monthsWithData();
+  const first=months[0]||now;
   const cur={};
   allTx().filter(x=>x.t==='exp'&&x.d.slice(0,7)===cm).forEach(x=>{cur[x.c]=(cur[x.c]||0)+x.v;});
   const cats=Object.keys(avg).sort((a,b)=>avg[b]-avg[a]);
   const top=cats.filter(c=>avg[c]>=1000 || cur[c]);
   const dim=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate();
-  const dayN=Math.min(dim, +TODAY.slice(8,10));
-  const totBud=top.reduce((s,c)=>s+(S.budgets[c]??Math.round(avg[c]/100)*100),0);
+  const dayN=isNow ? Math.min(dim, +TODAY.slice(8,10)) : dim;   // прошлый месяц прожит целиком
+  const carry={}; top.forEach(c=>carry[c]=budgetCarry(c, cm, avg));
+  const totBud=top.reduce((s,c)=>s+budgetOf(c,avg),0);
+  const totCarry=top.reduce((s,c)=>s+carry[c],0);
   const totCur=top.reduce((s,c)=>s+(cur[c]||0),0);
+  const totAvail=totBud+(S.budgetRollover?totCarry:0);
   return `
+  <div id="printHead">
+    <h1>Бюджет — ${MONFULL[+cm.slice(5,7)-1]} ${cm.slice(0,4)}</h1>
+    <div class="sub">Отчёт сформирован ${dmy(TODAY)} · операций в месяце: ${allTx().filter(x=>x.t==='exp'&&x.d.slice(0,7)===cm).length}</div>
+  </div>
   <div class="card sec">
-    <h2>Бюджет на ${MONFULL[+cm.slice(5,7)-1].toLowerCase()} ${cm.slice(0,4)}</h2>
-    <div class="mini" style="margin:-8px 0 12px">Лимиты по умолчанию = ваш средний факт за янв–авг. Меняйте любые — сохраняется автоматически.
-      Прошло ${dayN} из ${dim} дней месяца (${(dayN/dim*100).toFixed(0)}%).</div>
-    <div class="grid g3">
-      <div class="tile"><div class="lbl">Бюджет месяца</div><div class="val">${fmt(totBud)}</div></div>
-      <div class="tile"><div class="lbl">Потрачено</div><div class="val" style="color:${totCur>totBud*dayN/dim?'var(--crit)':'var(--good-text)'}">${fmt(totCur)}</div></div>
-      <div class="tile"><div class="lbl">Остаток месяца</div><div class="val">${fmt(totBud-totCur)}</div></div>
+    <div class="toolbar noprint">
+      <h2 style="margin:0">Бюджет на ${MONFULL[+cm.slice(5,7)-1].toLowerCase()} ${cm.slice(0,4)}</h2>
+      <button class="btn sm" id="mPrev" ${cm<=first?'disabled':''} title="Предыдущий месяц">←</button>
+      <input type="month" id="mPick" value="${cm}" min="${first}" max="${now}" style="width:auto;padding:4px 8px">
+      <button class="btn sm" id="mNext" ${isNow?'disabled':''} title="Следующий месяц">→</button>
+      ${isNow?'':'<button class="btn sm" id="mNow">Текущий</button>'}
+      <div style="flex:1"></div>
+      <label class="flexrow" style="gap:8px;cursor:pointer;font-size:13px">
+        <input type="checkbox" id="roll" ${S.budgetRollover?'checked':''} style="width:auto;margin:0">
+        Переносить остаток
+      </label>
+      ${S.budgetRollover?`<label class="flexrow" style="gap:6px;font-size:13px">с
+        <input type="month" id="rollFrom" value="${S.rolloverFrom||now}" max="${now}" style="width:auto;padding:4px 8px"></label>`:''}
+      <button class="btn sm primary" id="budPrint">Печать / PDF</button>
+    </div>
+    ${isNow?'':`<div class="mini noprint" style="margin:-6px 0 10px;color:var(--s1)">
+      Архив: ${MONFULL[+cm.slice(5,7)-1].toLowerCase()} ${cm.slice(0,4)} уже закрыт, месяц прожит целиком.
+      Лимиты показаны текущие — если меняли их с тех пор, цифра «осталось» отражает сегодняшний лимит, а не тогдашний.</div>`}
+    <div class="mini" style="margin:-6px 0 12px">Лимиты по умолчанию = ваш средний факт за прошлые месяцы. Меняйте любые — сохраняется автоматически.
+      ${isNow?`Прошло ${dayN} из ${dim} дней месяца (${(dayN/dim*100).toFixed(0)}%).`:`В месяце ${dim} дней, он закрыт.`}
+      ${S.budgetRollover
+        ? 'Перенос включён: перерасход прошлых месяцев уходит в минус текущего, недотрата — в плюс. Итого перенесено '+fmt(totCarry)+'.'
+        : 'Перенос выключен — каждый месяц начинается с чистого лимита.'}</div>
+    <div class="grid g4">
+      <div class="tile"><div class="lbl">Лимит месяца</div><div class="val">${fmt(totBud)}</div></div>
+      ${S.budgetRollover?`<div class="tile"><div class="lbl">Перенос с прошлых</div>
+        <div class="val" style="color:${totCarry<0?'var(--crit)':'var(--good-text)'}">${fmt(totCarry)}</div>
+        <div class="note">доступно ${fmt(totAvail)}</div></div>`:''}
+      <div class="tile"><div class="lbl">Потрачено</div><div class="val" style="color:${totCur>totAvail*dayN/dim?'var(--crit)':'var(--good-text)'}">${fmt(totCur)}</div></div>
+      <div class="tile"><div class="lbl">Остаток месяца</div>
+        <div class="val" style="color:${totAvail-totCur<0?'var(--crit)':'inherit'}">${fmt(totAvail-totCur)}</div></div>
     </div>
   </div>
   <div class="card">
-    <table><thead><tr><th>Категория</th><th class="num">Лимит/мес</th><th class="num">Факт</th><th style="width:34%">Прогресс</th><th class="num">Осталось</th></tr></thead><tbody>
+    <div class="scroll"><table><thead><tr><th>Категория</th><th class="num">Лимит/мес</th>${S.budgetRollover?'<th class="num">Перенос</th>':''}<th class="num">Факт</th><th style="width:30%">Прогресс</th><th class="num">Осталось</th></tr></thead><tbody>
     ${top.map(c=>{
-      const b=S.budgets[c]??Math.round(avg[c]/100)*100;
-      const v=cur[c]||0, p=b>0?clamp(v/b*100,0,100):0;
-      const over=v>b, pacing = b>0 && v/b > dayN/dim;
+      const b=budgetOf(c,avg);
+      const cr=S.budgetRollover?carry[c]:0;
+      const avail=b+cr;
+      const v=cur[c]||0, p=avail>0?clamp(v/avail*100,0,100):(v>0?100:0);
+      const over=v>avail, pacing = avail>0 && v/avail > dayN/dim;
       const col = over?'var(--crit)':pacing?'var(--warn)':'var(--s1)';
       return `<tr>
         <td>${esc(c)}</td>
         <td class="num"><input type="number" class="bud" data-c="${esc(c)}" value="${b}" step="500" style="width:110px;text-align:right;padding:4px 8px"></td>
+        ${S.budgetRollover?`<td class="num" style="color:${cr<0?'var(--crit)':'var(--good-text)'}">${fmt(cr)}</td>`:''}
         <td class="num">${fmt(v)}</td>
         <td><div class="pbar"><i style="width:${p}%;background:${col}"></i></div>
-            <div class="mini" style="margin-top:3px">${b>0?(v/b*100).toFixed(0):0}% ${over?'· превышен':pacing?'· идёт с опережением':''}</div></td>
-        <td class="num" style="color:${over?'var(--crit)':'inherit'}">${fmt(b-v)}</td>
+            <div class="mini" style="margin-top:3px">${avail>0?(v/avail*100).toFixed(0):0}% ${over?'· превышен':pacing?'· идёт с опережением':''}</div></td>
+        <td class="num" style="color:${over?'var(--crit)':'inherit'}">${fmt(avail-v)}</td>
       </tr>`;}).join('')}
-    </tbody></table>
+    </tbody></table></div>
   </div>`;
 };
 V.budget.after = () => {
   document.querySelectorAll('.bud').forEach(i=>i.onchange=()=>{
     S.budgets[i.dataset.c]=+i.value||0; save(); render();
   });
+  const rl=document.getElementById('roll');
+  if(rl) rl.onchange=()=>{
+    S.budgetRollover=rl.checked;
+    /* Стартуем с текущего месяца: иначе в первый же заход прилетит перерасход за весь год
+       по категориям, которым лимит никогда не ставили. Начало можно отмотать назад руками. */
+    if(S.budgetRollover && !S.rolloverFrom) S.rolloverFrom=TODAY.slice(0,7);
+    save(); render();
+  };
+  const rf=document.getElementById('rollFrom');
+  if(rf) rf.onchange=()=>{ S.rolloverFrom=rf.value||TODAY.slice(0,7); save(); render(); };
+
+  /* архив месяцев */
+  const now=TODAY.slice(0,7), months=monthsWithData(), first=months[0]||now;
+  const cur=budMonth||now;
+  const pv=document.getElementById('mPrev');
+  if(pv) pv.onclick=()=>{ const m=addMonthStr(cur,-1); if(m>=first){ budMonth=m; render(); } };
+  const nx=document.getElementById('mNext');
+  if(nx) nx.onclick=()=>{ const m=addMonthStr(cur,1); budMonth = m>=now?null:m; render(); };
+  const nw=document.getElementById('mNow');
+  if(nw) nw.onclick=()=>{ budMonth=null; render(); };
+  const pk=document.getElementById('mPick');
+  if(pk) pk.onchange=()=>{
+    const m=pk.value||now;
+    budMonth = (m>=now) ? null : (m<first ? first : m);
+    render();
+  };
+  const pr=document.getElementById('budPrint');
+  if(pr) pr.onclick=()=>{
+    /* печатаем то, что на экране: браузер сам предложит «Сохранить как PDF» */
+    hideTip();
+    window.print();
+  };
 };
 
 /* ---------- 4. АНАЛИТИКА ---------- */
@@ -1751,6 +2980,7 @@ V.tx = () => {
         <option value="exp"${qt==='exp'?' selected':''}>Расходы</option>
         <option value="inc"${qt==='inc'?' selected':''}>Доходы</option>
         <option value="rep"${qt==='rep'?' selected':''}>Погашения</option>
+        <option value="trn"${qt==='trn'?' selected':''}>Переводы</option>
       </select>
       <span class="chip">${list.length} операций · ${fmt(tot)}</span>
       <div style="flex:1"></div>
@@ -2363,15 +3593,35 @@ V.deposits.after = () => {
 let TAB = 'limit';
 
 /* подписи колонок -> data-l, чтобы на телефоне таблица превращалась в карточки */
+/* Подписи для мобильного режима плюс разметка ролей: какая ячейка — название,
+   какая — главная сумма, какая содержит только кнопки. По этим меткам CSS на
+   узком экране превращает строку таблицы в карточку. */
 function labelTables(root){
   root.querySelectorAll('table').forEach(t=>{
-    const ths=[...t.querySelectorAll(':scope > thead > tr > th')].map(th=>th.textContent.trim());
+    const head=[...t.querySelectorAll(':scope > thead > tr > th')];
+    const ths=head.map(th=>th.textContent.trim());
     if(!ths.length) return;
     t.classList.add('stack');
+    /* столбец с главной суммой: помеченный класcом key, иначе последний
+       числовой без поля ввода и без кнопки */
+    let keyIdx = head.findIndex(th=>th.classList.contains('key'));
     t.querySelectorAll(':scope > tbody > tr').forEach(tr=>{
       const tds=[...tr.children];
       if(tds.some(td=>td.colSpan>1)) return;
-      tds.forEach((td,i)=>{ if(ths[i]) td.setAttribute('data-l',ths[i]); });
+      let vi = keyIdx;
+      if(vi<0) for(let i=tds.length-1;i>=0;i--){
+        const td=tds[i];
+        if(td.classList.contains('num') && !td.querySelector('input,select,button')){ vi=i; break; }
+      }
+      tds.forEach((td,i)=>{
+        if(ths[i]) td.setAttribute('data-l',ths[i]);
+        const onlyBtns = td.children.length>0 && !td.textContent.trim().replace(/[×]/g,'').length
+          && [...td.children].every(c=>c.tagName==='BUTTON');
+        if(i===0) td.setAttribute('data-first','');
+        else if(i===vi) td.setAttribute('data-value','');
+        else if(onlyBtns) td.setAttribute('data-act','');
+        else td.setAttribute('data-rest','');
+      });
     });
   });
 }
@@ -2401,8 +3651,9 @@ function emptyBanner(){
 
 function render(){
   const el=document.getElementById('views');
+  ensureAccounts(); ensureLoans();
   const setup = needsSetup();
-  const gated = setup && (TAB==='limit' || TAB==='month' || TAB==='cards' || TAB==='deposits');
+  const gated = setup && (TAB==='limit' || TAB==='month' || TAB==='cards' || TAB==='deposits' || TAB==='acc' || TAB==='bills');
   el.innerHTML = (isEmptyApp()||setup ? emptyBanner() : '') + (gated ? '' : V[TAB]());
   const ln=document.getElementById('loadNow');
   if(ln) ln.onclick=()=>document.getElementById('fileIn').click();
@@ -2433,6 +3684,16 @@ document.getElementById('themeBtn').onclick=()=>{
   document.documentElement.setAttribute('data-theme', nx);
   S.theme=nx; save(); render();
 };
+/* космический фон: два фиксированных CSS-слоя, выключаются одним атрибутом */
+function applySpace(){
+  const on = S.space!==false;
+  document.documentElement.setAttribute('data-space', on?'on':'off');
+  const b=document.getElementById('spaceBtn');
+  if(b){ b.textContent = on?'✦ Космос':'○ Космос'; b.title = on?'Выключить фон':'Включить фон'; }
+}
+document.getElementById('spaceBtn').onclick=()=>{
+  S.space = S.space===false; save(); applySpace();
+};
 document.getElementById('exportBtn').onclick=()=>{
   const dump=Object.assign({}, S, {hist: HISTORY()});
   const d=TODAY.split('-').reverse().join('.');
@@ -2455,9 +3716,9 @@ document.getElementById('fileIn').onchange=e=>{
       `восстановить её можно будет только из файла, где она есть.\n\nВсё равно загрузить?`)) {
       e.target.value=''; return;
     }
-    S=Object.assign({}, DEFAULT_STATE, j);
+    S=Object.assign(defaults(), j);
     if(Array.isArray(j.hist)) S.hist=j.hist;
-    save(); document.documentElement.setAttribute('data-theme', S.theme||'dark'); render();
+    save(); document.documentElement.setAttribute('data-theme', S.theme||'dark'); render(); applySpace();
     alert(`Загружено: ${HISTORY().length} операций из истории и ${(S.user||[]).length} ваших записей.`);
   }catch(err){ alert('Не удалось прочитать файл'); } };
   r.readAsText(f);
@@ -2485,6 +3746,33 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 
+/* ---- iPhone: поведение установленного приложения ---- */
+/* Признак запуска с экрана «Домой»: нужен для отступа под «остров» */
+(function(){
+  const standalone = window.navigator.standalone === true ||
+    (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  document.documentElement.setAttribute('data-standalone', standalone?'1':'0');
+})();
+
+/* Пока открыта клавиатура, нижняя панель вкладок уезжает вниз: иначе iOS
+   поднимает её над клавиатурой и она перекрывает поле, в которое печатают. */
+(function(){
+  const set = v => document.documentElement.setAttribute('data-typing', v?'1':'0');
+  const isField = el => el && /^(INPUT|TEXTAREA)$/.test(el.tagName) &&
+    !/^(checkbox|radio|button|submit|file)$/.test(el.type||'');
+  document.addEventListener('focusin',  e=>{ if(isField(e.target)) set(1); });
+  document.addEventListener('focusout', ()=>setTimeout(()=>{
+    if(!isField(document.activeElement)) set(0);
+  }, 60));
+  set(0);
+})();
+
+/* Двойной тап по заголовку — быстрый возврат наверх, как в родных приложениях */
+document.querySelector('header.top h1').addEventListener('click', ()=>{
+  window.scrollTo({top:0, behavior:'smooth'});
+});
+
+applySpace();
 document.documentElement.setAttribute('data-theme', S.theme || 'dark');
 render();
 </script>
